@@ -50,6 +50,7 @@ export function blank(): Data {
 }
 export type ImageItem = { id: string; sortOrder: number; isCover: boolean; altText: string }
 export type Place = {
+  editor?: string | null
   id: string
   data: Data
   version: string

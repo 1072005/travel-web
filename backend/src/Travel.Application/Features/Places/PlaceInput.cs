@@ -46,7 +46,7 @@ public class PlaceValidator : AbstractValidator<PlaceInput>
     }
 }
 public record ImageView(Guid Id, string AltText, bool IsCover, int SortOrder);
-public record PlaceView(Guid Id, PlaceInput Data, string Version, DateTimeOffset UpdatedAt, ImageView[] Images)
+public record PlaceView(Guid Id, PlaceInput Data, string Version, DateTimeOffset UpdatedAt, ImageView[] Images, string? Editor = null)
 {
     public static PlaceView From(Place p) => new(p.Id, PlaceInput.From(p), Convert.ToBase64String(p.RowVersion), p.UpdatedAt, p.Images.OrderBy(i => i.SortOrder).Select(i => new ImageView(i.Id, i.AltText, i.IsCover, i.SortOrder)).ToArray());
 }

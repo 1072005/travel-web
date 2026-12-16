@@ -10,20 +10,28 @@ public class PlaceService(IPlaces store, IAccounts accounts, PlaceValidator vali
 {
     static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { PropertyNameCaseInsensitive = false };
     public async Task ReadAsync(ClaimsPrincipal user) { if (access.Private || user.HasClaim(c => c.Type == "sub")) await accounts.RequireAsync(user); }
+    static PlaceView Visible(Place p, ClaimsPrincipal user)
+    {
+        var value = PlaceView.From(p);
+        if (user.Identity?.IsAuthenticated != true) return value;
+        var alias = Convert.ToHexString(SHA256.HashData(p.UpdatedBy.ToByteArray()))[..6];
+        return value with { Editor = alias };
+    }
     public async Task<PlaceView[]> ListAsync(ClaimsPrincipal user, string? category, string? keyword, string? status, int page, int size, CancellationToken ct)
     {
         await ReadAsync(user); if (page is < 1 or > 1000000 || size is < 1 or > 100) throw new Fault(400, "分頁錯誤");
-        return (await store.SearchAsync(category, keyword, status, page, size, ct)).Select(PlaceView.From).ToArray();
+        return (await store.SearchAsync(category, keyword, status, page, size, ct)).Select(p => Visible(p, user)).ToArray();
     }
     public async Task<PlaceView> GetAsync(ClaimsPrincipal user, Guid id, CancellationToken ct)
     {
-        await ReadAsync(user); return PlaceView.From(await FindAsync(id, false, ct));
+        await ReadAsync(user); return Visible(await FindAsync(id, false, ct), user);
     }
     internal async Task<Place> FindAsync(Guid id, bool deleted, CancellationToken ct) => await store.FindAsync(id, deleted, ct) ?? throw new Fault(404, "找不到景點");
-    public async Task<AuditLog[]> HistoryAsync(ClaimsPrincipal user, int page, CancellationToken ct)
+    public record AuditView(Guid Id, Guid ActorId, string Source, string Action, string EntityType, Guid EntityId, string? BeforeJson, string? AfterJson, DateTimeOffset CreatedAt);
+    public async Task<AuditView[]> HistoryAsync(ClaimsPrincipal user, int page, CancellationToken ct)
     {
         await accounts.RequireAsync(user, true);
-        return await store.HistoryAsync(Math.Clamp(page, 1, 1000000), ct);
+        return (await store.HistoryAsync(Math.Clamp(page, 1, 1000000), ct)).Select(l => new AuditView(l.Id, l.ActorId, l.Source, l.Action, l.EntityType, l.EntityId, l.BeforeJson, l.AfterJson, l.CreatedAt)).ToArray();
     }
     public async Task<PlaceView> WriteAsync(ClaimsPrincipal user, Guid? id, string? version, JsonObject? changes, string action, CancellationToken ct, string? requestId = null, Action<Place, Guid>? image = null)
     {

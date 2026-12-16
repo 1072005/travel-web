@@ -46,7 +46,10 @@ async function share() {
       <Menu />
     </button>
     <RouterLink to="/" class="brand flex items-center gap-2"><Map :size="34" />漫遊</RouterLink>
-    <span class="desktop border-l pl-5 font-semibold text-lg">共用景點清單</span>
+    <div
+      id="context"
+      class="desktop flex items-center gap-3 border-l pl-5 font-semibold text-lg min-w-0"
+    ></div>
     <div class="grow"></div>
     <button class="dark" @click="share"><Share2 />分享</button>
     <RouterLink v-if="!auth.user" to="/login" class="btn"><LogIn />登入</RouterLink>

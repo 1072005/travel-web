@@ -35,6 +35,10 @@ function perform(fn: () => Promise<unknown>) {
       message.value = '操作完成'
     })
 }
+function selectAccount(a?: Account) {
+  target.value = a
+  password.value = ''
+}
 </script>
 <template>
   <main class="panel max-w-3xl">
@@ -76,9 +80,7 @@ function perform(fn: () => Promise<unknown>) {
         <button class="primary">{{ target ? '確認重設' : '新增帳號' }}</button><button
           v-if="target"
           type="button"
-          @click="
-            target = undefined; password = ''
-          "
+          @click="selectAccount(undefined)"
         >
           取消
         </button>
@@ -86,13 +88,7 @@ function perform(fn: () => Promise<unknown>) {
       <div v-for="a in users" :key="a.id" class="flex flex-wrap gap-2 items-center border-b py-3">
         <b class="grow">{{ a.userName }}</b><template v-if="!a.isAdmin"
           ><button @click="perform(() => api.toggle(a))">{{ a.isActive ? '停用' : '啟用' }}</button
-          ><button
-            @click="
-              target = a; password = ''
-            "
-          >
-            重設密碼
-          </button></template
+          ><button @click="selectAccount(a)">重設密碼</button></template
         ><span v-else>管理員</span>
       </div></template
     >
