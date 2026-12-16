@@ -1,3 +1,7 @@
+using Travel.Api.Authentication;
+using Microsoft.AspNetCore.Authentication;
+using OpenIddict.Validation.AspNetCore;
+using OpenIddict.Abstractions;
 using Microsoft.EntityFrameworkCore;
 using Travel.Infrastructure.Persistence;
 using Travel.Infrastructure.Identity;
@@ -37,7 +41,8 @@ services.AddSingleton(new Access(config.GetValue<bool>("Private")));
 var root = config["Images"] ?? Path.Combine(builder.Environment.ContentRootPath, "uploads");
 services.AddSingleton<IImageStorage>(new Travel.Infrastructure.Storage.LocalImageStorage(root));
 services.AddScoped<PlaceImageService>();
-// Services
+var issuer = (config["Issuer"] ?? "https://localhost:7443").TrimEnd('/');
+services.AddRemote(config, issuer, builder.Environment.IsDevelopment());
 var app = builder.Build();
 if (args.Contains("--migrate"))
 {
@@ -61,11 +66,32 @@ if (config["BootstrapPassword"] is string password && password.Length > 0)
     var accounts = scope.ServiceProvider.GetRequiredService<IAccounts>();
     await accounts.InitializeAsync(password);
 }
+if (args.Contains("--register-client"))
+{
+    await Remote.RegisterAsync(app.Services, config); return;
+}
 app.UseExceptionHandler(); app.Use(async (ctx, next) => { try { await next(); } catch (Fault f) { await Results.Problem(statusCode: f.Code, detail: f.Message).ExecuteAsync(ctx); } }); app.UseStatusCodePages();
 app.UseRateLimiter(); app.UseAuthentication(); app.UseAuthorization();
+app.Use(async (ctx, next) =>
+{
+    if (ctx.Request.Path.StartsWithSegments("/mcp"))
+    {
+        var auth = await ctx.AuthenticateAsync(OpenIddictValidationAspNetCoreDefaults.AuthenticationScheme);
+        if (!auth.Succeeded || auth.Principal == null)
+        {
+            ctx.Response.Headers.WWWAuthenticate = $"Bearer resource_metadata=\"{issuer}/.well-known/oauth-protected-resource/mcp\"";
+            ctx.Response.StatusCode = 401; return;
+        }
+        ctx.User = auth.Principal;
+        await ctx.RequestServices.GetRequiredService<IAccounts>().RequireAsync(ctx.User);
+    }
+    await next();
+});
 if (app.Environment.IsDevelopment()) app.MapOpenApi();
 app.MapControllers();
 app.MapGet("/health", async (TravelDbContext db) => await db.Database.CanConnectAsync() ? Results.Ok() : Results.StatusCode(503));
-// Endpoints
+app.MapMcp("/mcp");
+foreach (var path in new[] { "/.well-known/oauth-protected-resource", "/.well-known/oauth-protected-resource/mcp" })
+    app.MapGet(path, () => new { resource = issuer + "/mcp", authorization_servers = new[] { issuer }, scopes_supported = new[] { "places.read", "places.write" } });
 app.Run();
 public partial class Program { }

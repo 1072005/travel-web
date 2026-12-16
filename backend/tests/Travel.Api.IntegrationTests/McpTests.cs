@@ -1,0 +1,55 @@
+using Xunit;
+using System.Net.Http.Json;
+using System.Text.Json;
+using System.Security.Cryptography;
+using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.Extensions.Configuration;
+using System.Text.RegularExpressions;
+using Travel.Api.Authentication;
+using ModelContextProtocol.Client;
+public partial class ApiTests
+{
+    [Fact]
+    public async Task McpAsync()
+    {
+        using var c = await Login();
+        Assert.Equal(401, (int)(await c.GetAsync("/mcp")).StatusCode);
+        const string callback = "http://localhost:9888/callback";
+        await Remote.RegisterAsync(factory.Services, new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { { "Callback", callback }, { "ClientId", "test-client" } }).Build());
+        var verifier = WebEncoders.Base64UrlEncode(RandomNumberGenerator.GetBytes(48));
+        var challenge = WebEncoders.Base64UrlEncode(SHA256.HashData(System.Text.Encoding.ASCII.GetBytes(verifier)));
+        var fields = new Dictionary<string, string> { { "client_id", "test-client" }, { "redirect_uri", callback }, { "response_type", "code" }, { "scope", "places.read places.write" }, { "code_challenge", challenge }, { "code_challenge_method", "S256" } };
+        var html = await c.GetStringAsync(QueryHelpers.AddQueryString("/connect/authorize", fields!));
+        Assert.Contains("允許", html);
+        fields["decision"] = "yes";
+        var consent = await c.PostAsync("/connect/authorize", new FormUrlEncodedContent(fields));
+        Assert.Equal(302, (int)consent.StatusCode);
+        var code = QueryHelpers.ParseQuery(consent.Headers.Location!.Query)["code"].ToString();
+        using var client = Client();
+        var token = await client.PostAsync("/connect/token", new FormUrlEncodedContent(new Dictionary<string, string> { { "client_id", "test-client" }, { "code", code }, { "redirect_uri", callback }, { "grant_type", "authorization_code" }, { "code_verifier", verifier } }));
+        token.EnsureSuccessStatusCode();
+        var access = (await token.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("access_token").GetString();
+        client.DefaultRequestHeaders.Authorization = new("Bearer", access);
+        await using var mcp = await McpClient.CreateAsync(new HttpClientTransport(new() { Endpoint = new Uri("https://localhost/mcp"), TransportMode = HttpTransportMode.StreamableHttp }, client));
+        Assert.Equal(4, (await mcp.ListToolsAsync()).Count);
+        var key = Guid.NewGuid().ToString();
+        async Task<JsonElement> Call(string name, Dictionary<string, object?> args)
+        {
+            var result = await mcp.CallToolAsync(name, args);
+            Assert.NotNull(result.StructuredContent);
+            return result.StructuredContent.Value;
+        }
+        var args = new Dictionary<string, object?> { { "request_id", key }, { "name", "大阪" }, { "category", "景點" } };
+        var first = await Call("create_place", args);
+        var p = first.GetProperty("places")[0];
+        var id = p.GetProperty("id").GetString();
+        Assert.Equal(id, (await Call("create_place", args)).GetProperty("places")[0].GetProperty("id").GetString());
+        args["name"] = "不同";
+        Assert.Equal(409, (await Call("create_place", args)).GetProperty("code").GetInt32());
+        var edit = new Dictionary<string, object?> { { "place_id", id }, { "expected_version", p.GetProperty("version").GetString() }, { "changes", new { name = "大阪公園" } } };
+        Assert.Equal(200, (await Call("update_place", edit)).GetProperty("code").GetInt32());
+        Assert.Equal(412, (await Call("update_place", edit)).GetProperty("code").GetInt32());
+        Assert.Equal("大阪公園", (await Body(await c.GetAsync("places/" + id))).Data.Name);
+        Assert.Equal(200, (await Call("list_places", new())).GetProperty("code").GetInt32());
+    }
+}
