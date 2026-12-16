@@ -14,6 +14,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Ellipsis,
+  Pencil,
 } from '@lucide/vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuth } from '@/features/auth/stores/authStore'
@@ -82,6 +83,17 @@ function reload() {
         </button>
       </nav>
     </aside>
+    <Teleport v-if="selected" to="#context"
+      ><span class="truncate max-w-72">{{ selected.data.name }}</span
+      ><RouterLink
+        v-if="auth.user"
+        :to="'/places/' + selected.id + '/edit'"
+        aria-label="修改景點標題"
+        ><Pencil :size="16" /></RouterLink
+      ><span class="text-sm text-slate-600 font-normal"
+        >更新於 {{ new Date(selected.updatedAt).toLocaleString('zh-TW') }}</span
+      ></Teleport
+    >
     <section class="listing">
       <div class="flex items-center justify-between gap-2 mb-4">
         <h1>{{ route.query.category || '景點清單' }}</h1>
@@ -129,7 +141,12 @@ function reload() {
               <h2 class="truncate">{{ p.data.name }}</h2>
               <p class="truncate">{{ p.data.description || p.data.address || '尚無說明' }}</p>
             </div>
-            <ChevronRight v-if="!auth.user" class="desktop" />
+            <span
+              v-if="auth.user && p.editor"
+              class="desktop text-xs text-slate-600"
+              :title="'最後編輯者 ' + p.editor"
+              >編輯者<br />{{ p.editor }}</span
+            ><ChevronRight v-if="!auth.user" class="desktop" />
           </RouterLink>
           <RouterLink
             v-if="auth.user"

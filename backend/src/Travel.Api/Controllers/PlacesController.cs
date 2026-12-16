@@ -16,6 +16,6 @@ public class PlacesController(PlaceService service) : ControllerBase
     [HttpPost] public Task<IActionResult> CreateAsync(JsonObject body, CancellationToken ct) => ResultAsync(service.WriteAsync(User, null, null, body, "create", ct), 201);
     [HttpPatch("{id:guid}")] public Task<IActionResult> UpdateAsync(Guid id, JsonObject body, CancellationToken ct) => ResultAsync(service.WriteAsync(User, id, Version, body, "update", ct));
     [HttpDelete("{id:guid}")] public Task<IActionResult> DeleteAsync(Guid id, CancellationToken ct) => ResultAsync(service.WriteAsync(User, id, Version, null, "delete", ct));
-    [HttpGet("/api/v1/admin/audit-logs")] public Task<Travel.Domain.Entities.AuditLog[]> HistoryAsync(CancellationToken ct, int page = 1) => service.HistoryAsync(User, page, ct);
+    [HttpGet("/api/v1/admin/audit-logs")] public Task<PlaceService.AuditView[]> HistoryAsync(CancellationToken ct, int page = 1) => service.HistoryAsync(User, page, ct);
     [HttpPost("/api/v1/admin/places/{id:guid}/restore")] public Task<IActionResult> RestoreAsync(Guid id, CancellationToken ct) => ResultAsync(service.WriteAsync(User, id, Version, null, "restore", ct));
 }
