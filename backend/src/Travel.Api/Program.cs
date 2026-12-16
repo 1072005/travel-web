@@ -34,12 +34,25 @@ services.AddRateLimiter(o =>
 });
 services.AddScoped<IPlaces, Places>(); services.AddScoped<PlaceService>(); services.AddScoped<PlaceValidator>();
 services.AddSingleton(new Access(config.GetValue<bool>("Private")));
+var root = config["Images"] ?? Path.Combine(builder.Environment.ContentRootPath, "uploads");
+services.AddSingleton<IImageStorage>(new Travel.Infrastructure.Storage.LocalImageStorage(root));
+services.AddScoped<PlaceImageService>();
 // Services
 var app = builder.Build();
 if (args.Contains("--migrate"))
 {
     using var scope = app.Services.CreateScope();
     await scope.ServiceProvider.GetRequiredService<TravelDbContext>().Database.MigrateAsync();
+    return;
+}
+if (args.Contains("--clean-images"))
+{
+    using var scope = app.Services.CreateScope();
+    var db = scope.ServiceProvider.GetRequiredService<TravelDbContext>();
+    if (Directory.Exists(root)) foreach (var file in Directory.EnumerateFiles(root, "*.webp"))
+    {
+        if (File.GetLastWriteTimeUtc(file) < DateTime.UtcNow.AddDays(-1) && !await db.PlaceImages.AnyAsync(i => i.StorageKey == Path.GetFileName(file))) File.Delete(file);
+    }
     return;
 }
 if (config["BootstrapPassword"] is string password && password.Length > 0)
