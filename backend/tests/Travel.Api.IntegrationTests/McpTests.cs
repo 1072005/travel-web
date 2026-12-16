@@ -12,13 +12,15 @@ public partial class ApiTests
     [Fact]
     public async Task McpAsync()
     {
-        using var c = await Login();
+        using var admin = await Login();
+        var (c, account) = await Member(admin);
+        using var session = c;
         Assert.Equal(401, (int)(await c.GetAsync("/mcp")).StatusCode);
         const string callback = "http://localhost:9888/callback";
         await Remote.RegisterAsync(factory.Services, new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { { "Callback", callback }, { "ClientId", "test-client" } }).Build());
         var verifier = WebEncoders.Base64UrlEncode(RandomNumberGenerator.GetBytes(48));
         var challenge = WebEncoders.Base64UrlEncode(SHA256.HashData(System.Text.Encoding.ASCII.GetBytes(verifier)));
-        var fields = new Dictionary<string, string> { { "client_id", "test-client" }, { "redirect_uri", callback }, { "response_type", "code" }, { "scope", "places.read places.write" }, { "code_challenge", challenge }, { "code_challenge_method", "S256" } };
+        var fields = new Dictionary<string, string> { { "client_id", "test-client" }, { "redirect_uri", callback }, { "resource", "https://localhost:7443/mcp" }, { "response_type", "code" }, { "scope", "places.read places.write" }, { "code_challenge", challenge }, { "code_challenge_method", "S256" } };
         var html = await c.GetStringAsync(QueryHelpers.AddQueryString("/connect/authorize", fields!));
         Assert.Contains("允許", html);
         fields["decision"] = "yes";
@@ -51,5 +53,13 @@ public partial class ApiTests
         Assert.Equal(412, (await Call("update_place", edit)).GetProperty("code").GetInt32());
         Assert.Equal("大阪公園", (await Body(await c.GetAsync("places/" + id))).Data.Name);
         Assert.Equal(200, (await Call("list_places", new())).GetProperty("code").GetInt32());
+        var logs = await admin.GetFromJsonAsync<JsonElement>("admin/audit-logs");
+        Assert.Contains(logs.EnumerateArray(), l => l.GetProperty("source").GetString() == "MCP" && l.GetProperty("actorId").GetGuid() == account && l.GetProperty("entityId").GetString() == id);
+        var web = await Body(await c.GetAsync("places/" + id)); Match(c, web);
+        await Body(await c.PatchAsJsonAsync("places/" + id, new { name = "更新後" }));
+        var viewed = await Call("get_place", new() { { "place_id", id } });
+        Assert.Equal("更新後", viewed.GetProperty("places")[0].GetProperty("data").GetProperty("name").GetString());
+        (await admin.PatchAsJsonAsync("admin/users/" + account, new { isActive = false })).EnsureSuccessStatusCode();
+        Assert.Equal(401, (int)(await client.PostAsJsonAsync("/mcp", new { })).StatusCode);
     }
 }
