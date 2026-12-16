@@ -1,7 +1,56 @@
 using Microsoft.EntityFrameworkCore;
 using Travel.Infrastructure.Persistence;
+using Travel.Infrastructure.Identity;
+using Travel.Application;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using System.Threading.RateLimiting;
 var builder = WebApplication.CreateBuilder(args);
-builder.Services.AddDbContext<TravelDbContext>(o => { o.UseSqlServer(builder.Configuration.GetConnectionString("Travel")); o.UseOpenIddict(); });
+var services = builder.Services;
+var config = builder.Configuration;
+services.AddDbContext<TravelDbContext>(o => { o.UseSqlServer(config.GetConnectionString("Travel")); o.UseOpenIddict(); });
+services.AddIdentity<ApplicationUser, IdentityRole<Guid>>(o => { o.Password.RequiredLength = 10; o.Lockout.MaxFailedAccessAttempts = 5; }).AddEntityFrameworkStores<TravelDbContext>().AddDefaultTokenProviders();
+services.ConfigureApplicationCookie(o =>
+{
+    o.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+    o.Cookie.SameSite = SameSiteMode.Lax;
+    o.Events.OnRedirectToLogin = c => { c.Response.StatusCode = 401; return Task.CompletedTask; };
+    o.Events.OnRedirectToAccessDenied = c => { c.Response.StatusCode = 403; return Task.CompletedTask; };
+    o.Events.OnValidatePrincipal = async c =>
+    {
+        var manager = c.HttpContext.RequestServices.GetRequiredService<SignInManager<ApplicationUser>>();
+        if (await manager.ValidateSecurityStampAsync(c.Principal) is not { IsActive: true }) c.RejectPrincipal();
+    };
+});
+services.AddScoped<IAccounts, Accounts>();
+services.AddAntiforgery(o => { o.HeaderName = "X-CSRF"; o.Cookie.SecurePolicy = CookieSecurePolicy.Always; });
+services.AddControllersWithViews(o => o.Filters.Add(new AutoValidateAntiforgeryTokenAttribute()));
+services.AddProblemDetails(); services.AddOpenApi();
+services.AddRateLimiter(o =>
+{
+    o.RejectionStatusCode = 429;
+    o.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(c => HttpMethods.IsGet(c.Request.Method) ? RateLimitPartition.GetNoLimiter("read") : RateLimitPartition.GetFixedWindowLimiter((c.Connection.RemoteIpAddress?.ToString() ?? "local") + c.Request.Path.StartsWithSegments("/api/v1/auth/login"), _ => new FixedWindowRateLimiterOptions { PermitLimit = c.Request.Path.StartsWithSegments("/api/v1/auth/login") ? 25 : 180, Window = TimeSpan.FromMinutes(1) }));
+});
+// Services
 var app = builder.Build();
+if (args.Contains("--migrate"))
+{
+    using var scope = app.Services.CreateScope();
+    await scope.ServiceProvider.GetRequiredService<TravelDbContext>().Database.MigrateAsync();
+    return;
+}
+if (config["BootstrapPassword"] is string password && password.Length > 0)
+{
+    using var scope = app.Services.CreateScope();
+    var accounts = scope.ServiceProvider.GetRequiredService<IAccounts>();
+    await accounts.InitializeAsync(password);
+}
+app.UseExceptionHandler(); app.Use(async (ctx, next) => { try { await next(); } catch (Fault f) { await Results.Problem(statusCode: f.Code, detail: f.Message).ExecuteAsync(ctx); } }); app.UseStatusCodePages();
+app.UseRateLimiter(); app.UseAuthentication(); app.UseAuthorization();
+if (app.Environment.IsDevelopment()) app.MapOpenApi();
+app.MapControllers();
+app.MapGet("/health", async (TravelDbContext db) => await db.Database.CanConnectAsync() ? Results.Ok() : Results.StatusCode(503));
+// Endpoints
 app.Run();
 public partial class Program { }
