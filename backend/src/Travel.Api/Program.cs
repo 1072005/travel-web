@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.DataProtection;
 using Travel.Api.Authentication;
 using Microsoft.AspNetCore.Authentication;
 using OpenIddict.Validation.AspNetCore;
@@ -43,7 +44,17 @@ services.AddSingleton<IImageStorage>(new Travel.Infrastructure.Storage.LocalImag
 services.AddScoped<PlaceImageService>();
 var issuer = (config["Issuer"] ?? "https://localhost:7443").TrimEnd('/');
 services.AddRemote(config, issuer, builder.Environment.IsDevelopment());
+if (config.GetValue<bool>("Proxy"))
+{
+    services.AddDataProtection().PersistKeysToFileSystem(new DirectoryInfo("/keys"));
+    services.Configure<ForwardedHeadersOptions>(o =>
+    {
+        o.ForwardedHeaders = Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedFor | Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedProto;
+        o.KnownIPNetworks.Clear(); o.KnownProxies.Clear(); o.ForwardLimit = 1;
+    });
+}
 var app = builder.Build();
+if (config.GetValue<bool>("Proxy")) app.UseForwardedHeaders();
 if (args.Contains("--migrate"))
 {
     using var scope = app.Services.CreateScope();

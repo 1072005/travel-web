@@ -17,7 +17,7 @@ public static class Remote
             o.SetIssuer(new Uri(issuer));
             o.SetAuthorizationEndpointUris("/connect/authorize").SetTokenEndpointUris("/connect/token");
             o.AllowAuthorizationCodeFlow().RequireProofKeyForCodeExchange();
-            o.RegisterScopes("places.read", "places.write");
+            o.RegisterResources(issuer + "/mcp"); o.RegisterScopes("places.read", "places.write");
             if (dev) o.AddEphemeralEncryptionKey().AddEphemeralSigningKey();
             else if (config["Certificates"] is string path)
             {
@@ -39,7 +39,7 @@ public static class Remote
             ClientType = ClientTypes.Public,
             ConsentType = ConsentTypes.Explicit,
             RedirectUris = { new Uri(config["Callback"] ?? throw new Exception("Callback required")) },
-            Permissions = { Permissions.Endpoints.Authorization, Permissions.Endpoints.Token, Permissions.GrantTypes.AuthorizationCode, Permissions.ResponseTypes.Code, Permissions.Prefixes.Scope + "places.read", Permissions.Prefixes.Scope + "places.write" }
+            Permissions = { Permissions.Prefixes.Resource + (config["Issuer"] ?? "https://localhost:7443").TrimEnd('/') + "/mcp", Permissions.Endpoints.Authorization, Permissions.Endpoints.Token, Permissions.GrantTypes.AuthorizationCode, Permissions.ResponseTypes.Code, Permissions.Prefixes.Scope + "places.read", Permissions.Prefixes.Scope + "places.write" }
         };
         if (await apps.FindByClientIdAsync(descriptor.ClientId) is { } old) await apps.UpdateAsync(old, descriptor); else await apps.CreateAsync(descriptor);
     }
