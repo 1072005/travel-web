@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../Travel.Domain/Travel.Domain.csproj" />
+    <PackageReference Include="FluentValidation" />
+  </ItemGroup>
+</Project>

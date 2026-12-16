@@ -1,0 +1,15 @@
+node_modules/
+bin/
+obj/
+dist/
+.env
+*.user
+*.tsbuildinfo
+.vs/
+test-results/
+playwright-report/
+uploads/
+*.pfx
+*.key
+*.pem
+*.log
