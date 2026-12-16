@@ -1,0 +1,9 @@
+<Solution>
+  <Project Path="src/Travel.Domain/Travel.Domain.csproj" />
+  <Project Path="src/Travel.Application/Travel.Application.csproj" />
+  <Project Path="src/Travel.Infrastructure/Travel.Infrastructure.csproj" />
+  <Project Path="src/Travel.Api/Travel.Api.csproj" />
+  <Project Path="tests/Travel.Domain.Tests/Travel.Domain.Tests.csproj" />
+  <Project Path="tests/Travel.Application.Tests/Travel.Application.Tests.csproj" />
+  <Project Path="tests/Travel.Api.IntegrationTests/Travel.Api.IntegrationTests.csproj" />
+</Solution>
