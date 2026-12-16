@@ -17,6 +17,8 @@ services:
     environment:
       ConnectionStrings__Travel: "Server=sqlserver;Database=Travel;User Id=sa;Password=${SQL_PASSWORD:?required};TrustServerCertificate=True"
       Issuer: ${ISSUER:?required}
+      GoogleMapsBrowserKey: ${GOOGLE_MAPS_BROWSER_KEY:-}
+      ItineraryTitle: ${ITINERARY_TITLE:-共用行程}
       Private: ${PRIVATE:-false}
       ClientId: ${CLIENT_ID:-travel-client}
       Callback: ${CALLBACK}

@@ -7,7 +7,9 @@ try {
     viewport: { width: 1600, height: 1100 },
     ignoreHTTPSErrors: true,
   })
-  const base = 'https://localhost:5178/api/v1/'
+  const url = process.env.TEST_URL || 'https://localhost:5178'
+  if (!/^https:\/\/localhost:\d+$/.test(url)) throw Error('Local fixtures only')
+  const base = url + '/api/v1/'
   const api = page.request
   const check = async (r) => {
     if (!r.ok()) throw new Error('HTTP ' + r.status())
@@ -72,7 +74,7 @@ try {
       )
     }
   }
-  console.log('https://localhost:5178/places/' + selected)
+  console.log(url + '/places/' + selected)
 } finally {
   await browser.close()
 }

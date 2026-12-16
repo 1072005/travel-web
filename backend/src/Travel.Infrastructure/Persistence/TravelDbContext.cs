@@ -7,6 +7,7 @@ namespace Travel.Infrastructure.Persistence;
 
 public class TravelDbContext(DbContextOptions<TravelDbContext> options) : IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>(options)
 {
+    public DbSet<ItineraryDay> Days => Set<ItineraryDay>();
     public DbSet<Place> Places => Set<Place>();
     public DbSet<PlaceImage> PlaceImages => Set<PlaceImage>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();

@@ -8,7 +8,12 @@ const admin = () => import('@/features/admin/views/AdminView.vue')
 const router = createRouter({
   history: createWebHistory(),
   routes: [
-    { path: '/', component: List },
+    {
+      path: '/',
+      alias: '/itinerary',
+      component: () => import('@/features/itinerary/views/ItineraryView.vue'),
+    },
+    { path: '/places', component: List },
     { path: '/places/:id', component: List },
     { path: '/login', component: Auth },
     { path: '/account/password', component: Auth, meta: { login: true } },

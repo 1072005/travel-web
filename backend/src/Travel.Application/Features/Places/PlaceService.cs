@@ -10,7 +10,7 @@ public class PlaceService(IPlaces store, IAccounts accounts, PlaceValidator vali
 {
     static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { PropertyNameCaseInsensitive = false };
     public async Task ReadAsync(ClaimsPrincipal user) { if (access.Private || user.HasClaim(c => c.Type == "sub")) await accounts.RequireAsync(user); }
-    static PlaceView Visible(Place p, ClaimsPrincipal user)
+    internal static PlaceView Visible(Place p, ClaimsPrincipal user)
     {
         var value = PlaceView.From(p);
         if (user.Identity?.IsAuthenticated != true) return value;

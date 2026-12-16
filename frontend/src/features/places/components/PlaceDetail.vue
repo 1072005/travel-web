@@ -30,7 +30,7 @@ function erase() {
   if (confirm('確定刪除「' + d.value.name + '」？'))
     attempt(async () => {
       await remove(props.place)
-      await router.push('/')
+      await router.push('/places')
       emit('deleted')
     })
 }
