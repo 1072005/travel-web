@@ -43,7 +43,7 @@ const banner = computed(
 )
 function filter(values: Record<string, string | number | undefined>) {
   drawer.value = false
-  router.push({ path: '/', query: { ...route.query, page: undefined, ...values } })
+  router.push({ path: '/places', query: { ...route.query, page: undefined, ...values } })
 }
 function reload() {
   window.location.assign('/')
@@ -64,7 +64,8 @@ function reload() {
         :src="cover(banner!)"
         alt="景點封面"
       />
-      <h2>共用景點</h2>
+      <RouterLink to="/" class="btn text-blue-700"><ChevronLeft/>每日行程</RouterLink>
+<h2>共用景點</h2>
       <p>Travel Together</p>
       <nav class="border-y my-5 py-4">
         <button :class="{ active: !route.query.category }" @click="filter({ category: undefined })">
@@ -163,7 +164,7 @@ function reload() {
       </div>
     </section>
     <section class="right">
-      <RouterLink class="mobile btn mb-4" :to="{ path: '/', query: route.query }"
+      <RouterLink class="mobile btn mb-4" :to="{ path: '/places', query: route.query }"
         ><ChevronLeft />返回清單</RouterLink
       >
       <PlaceDetail v-if="selected" :place="selected" @deleted="reload" />

@@ -1,0 +1,365 @@
+.plan .map-panel {
+  position: relative;
+  padding: 0;
+  isolation: isolate;
+  overflow: hidden;
+}
+.plan .listing {
+  padding-top: 22px;
+}
+.plan-title {
+  padding-bottom: 20px;
+}
+.plan-title h1 {
+  font-size: 38px;
+}
+.plan-title h2 {
+  font-size: 26px;
+}
+.plan nav a {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-weight: 600;
+  padding: 10px 13px;
+  border-radius: 8px;
+}
+.plan nav svg {
+  width: 22px;
+  height: 22px;
+}
+.plan .dates button {
+  padding: 6px 8px;
+  min-height: 40px;
+  justify-content: flex-start;
+  font-size: 17px;
+  gap: 14px;
+  white-space: nowrap;
+}
+.dates button:before {
+  content: '';
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+}
+.dates .active:before {
+  background: var(--color-action);
+}
+.dates span {
+  color: #61646a;
+  font-weight: 500;
+}
+.dates .active span {
+  color: inherit;
+}
+.plan .entry {
+  gap: 4px;
+  padding: 8px 10px;
+}
+.plan .stop-main {
+  padding: 0;
+  text-align: left;
+  min-width: 0;
+  justify-content: start;
+  gap: 17px;
+  flex: 1;
+}
+.stop-main small {
+  font-size: 17px;
+}
+.stop-main p {
+  font-weight: 400;
+}
+.stop-main:hover {
+  background: transparent;
+  color: inherit;
+}
+.controls {
+  display: flex;
+  align-items: center;
+}
+.controls button,
+.controls .btn {
+  padding: 5px;
+}
+.controls .arrange {
+  display: none;
+}
+.entry:is(:focus-within, :hover, .active) .arrange {
+  display: flex;
+}
+.day-editor {
+  margin: auto;
+  border-radius: 16px;
+  padding: 24px;
+  width: min(480px, 94vw);
+  max-height: 90dvh;
+}
+.day-editor::backdrop {
+  background: #0e15265e;
+}
+.route-map {
+  position: absolute;
+  inset: 0;
+  background: #e9eef5;
+  isolation: isolate;
+}
+.route-map > .absolute {
+  z-index: 0;
+}
+.pin-container {
+  pointer-events: auto !important;
+}
+.stop-pin {
+  background: #0b4bde !important;
+  color: white !important;
+  position: absolute;
+  width: 36px;
+  height: 36px;
+  min-height: 36px;
+  font-size: 19px;
+  font-weight: 700;
+  border-radius: 50% 50% 50% 0;
+  transform: rotate(-45deg);
+  border: 3px solid white;
+  box-shadow: 0 1px 6px #12357466;
+  padding: 0;
+}
+.stop-pin span {
+  transform: rotate(45deg);
+}
+.stop-pin.chosen {
+  background: #0639ba !important;
+  box-shadow: 0 0 0 5px #1e5eff35;
+}
+.map-find,
+.pin-card,
+.map-actions a,
+.map-actions button,
+.map-actions p,
+.map-panel .back {
+  background: white;
+  color: #16191f;
+  box-shadow: 0 3px 14px #0e183732;
+  border-radius: 12px;
+}
+.map-find {
+  position: absolute;
+  top: 22px;
+  left: 5%;
+  width: 72%;
+  z-index: 3;
+}
+.map-find input {
+  border: 0;
+  height: 50px;
+}
+.pin-card {
+  position: absolute;
+  z-index: 2;
+  transform: translateX(-50%);
+  width: 232px;
+  padding: 10px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.pin-card img {
+  width: 77px;
+  height: 61px;
+  object-fit: cover;
+  border-radius: 8px;
+}
+.pin-card span {
+  font-size: 13px;
+}
+.pin-card a:last-child {
+  color: var(--color-action);
+}
+.map-actions {
+  position: absolute;
+  bottom: 30px;
+  left: 14px;
+  max-width: calc(100% - 70px);
+  font-size: 14px;
+}
+.map-actions p {
+  padding: 6px 10px;
+  margin-bottom: 6px;
+  width: fit-content;
+}
+.map-actions svg {
+  color: var(--color-action);
+}
+.map-panel .back {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 4;
+}
+@media (max-width: 1250px) {
+  .plan .dates button {
+    gap: 6px;
+    font-size: 15px;
+  }
+  #companions span {
+    display: none;
+  }
+}
+@media (max-width: 1000px) {
+  .plan-title {
+    flex-wrap: wrap;
+    padding-bottom: 10px;
+  }
+  .plan-title h1 {
+    font-size: 26px;
+  }
+  .plan-title h2 {
+    font-size: 19px;
+  }
+  .plan-title > div {
+    width: 100%;
+  }
+  .plan .entry {
+    padding: 7px 4px;
+  }
+  .plan .stop-main {
+    gap: 8px;
+  }
+  .stop-main small {
+    font-size: 14px;
+  }
+  .plan .controls {
+    flex-direction: column;
+  }
+  .controls button,
+  .controls .btn {
+    min-height: 32px;
+  }
+  .map-find {
+    left: 10px;
+    top: 10px;
+    width: calc(100% - 140px);
+  }
+  .map-actions a,
+  .map-actions button {
+    padding: 5px 7px;
+    font-size: 12px;
+  }
+  .plan .map-panel {
+    height: calc(100dvh - 66px);
+  }
+  .plan .listing {
+    padding: 14px;
+  }
+  .plan .dates button {
+    gap: 16px;
+  }
+  .plan .controls .arrange {
+    display: none;
+  }
+  .plan .entry.active .arrange {
+    display: flex;
+  }
+}
+
+.plan .leaflet-tile-pane {
+  filter: saturate(0.58) brightness(1.055) contrast(0.93);
+}
+.plan .leaflet-overlay-pane path {
+  stroke-width: 4.5;
+}
+.plan .pin-card {
+  width: min(306px, calc(100% - 32px));
+  padding: 12px;
+  gap: 13px;
+  border-radius: 16px;
+}
+.plan .pin-card img {
+  width: 96px;
+  height: 78px;
+}
+.plan .pin-card b {
+  font-size: 19px;
+  font-weight: 800;
+}
+.plan .pin-card span {
+  font-size: 16px;
+  white-space: nowrap;
+}
+.pin-card:after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: calc(50% + var(--arrow));
+  transform: translateX(-50%);
+  border: 13px solid transparent;
+  border-top-color: white;
+}
+.pin-card.below:after {
+  top: auto;
+  bottom: 100%;
+  border-bottom-color: white;
+  border-top-color: transparent;
+}
+.map-actions .overview {
+  margin-bottom: 6px;
+  min-height: 32px;
+  padding: 4px 10px;
+}
+.plan :is(h1, h2, .dates b),
+.brand {
+  font-weight: 900;
+  -webkit-text-stroke: 0.4px;
+}
+.plan :is(aside nav, .stop-main, .plan-title, .primary) {
+  font-size: 17px;
+}
+.plan .stop-main p {
+  font-size: 16px;
+}
+.plan .entry h2 {
+  font-size: 21px;
+}
+.plan .dates span {
+  white-space: pre;
+}
+@media (min-width: 1001px) {
+  .workspace.plan {
+    grid-template-columns: 16.5% 44.8% 38.7%;
+  }
+  .plan aside {
+    padding: clamp(12px, 1.3vw, 22px);
+  }
+  .plan aside h2 {
+    font-size: 29px;
+  }
+  .plan aside p,
+  .plan h3 {
+    font-size: 18px;
+  }
+  .plan .listing {
+    padding-inline: clamp(18px, 1.85vw, 30px);
+  }
+  .plan .entry {
+    padding-left: 11px;
+  }
+  .plan .dates button {
+    gap: 12px;
+  }
+}
+@media (max-width: 1000px) {
+  .plan .entry h2 {
+    font-size: 17px;
+  }
+  .plan .stop-main p {
+    font-size: 13px;
+  }
+  .plan .stop-main small {
+    font-size: 14px;
+  }
+  .map-actions {
+    left: 8px;
+    bottom: 25px;
+  }
+}

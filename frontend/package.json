@@ -13,6 +13,7 @@
   "dependencies": {
     "@lucide/vue": "1.93.0",
     "axios": "1.22.0",
+    "leaflet": "1.9.4",
     "pinia": "4.1.1",
     "vue": "3.5.47",
     "vue-router": "4.6.5",
@@ -21,6 +22,8 @@
   "devDependencies": {
     "@playwright/test": "1.66.0",
     "@tailwindcss/vite": "4.3.5",
+    "@types/google.maps": "3.67.1",
+    "@types/leaflet": "1.9.23",
     "@types/node": "22.20.8",
     "@vitejs/plugin-vue": "6.1.1",
     "@vue/devtools-api": "8.2.1",

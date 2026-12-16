@@ -4,6 +4,8 @@ test('草稿在 412 後與新資料合併', async ({ page, context }) => {
   await page.getByLabel('帳號').fill('admin')
   await page.getByLabel('密碼').fill(process.env.BootstrapPassword!)
   await page.getByRole('button', { name: '登入' }).click()
+  await page.waitForURL('**/')
+  await page.goto('/places')
   await page.getByText('新增地點').click()
   await page.getByLabel('景點名稱').fill('草稿測試')
   await page.getByText('儲存景點').click()

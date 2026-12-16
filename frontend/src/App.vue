@@ -37,7 +37,8 @@ async function share() {
   <header class="flex items-center gap-4 border-b px-6">
     <button
       v-if="
-        route.path === '/' || route.name === 'detail' || route.path === '/places/' + route.params.id
+        ['/', '/places', '/itinerary'].includes(route.path) ||
+        route.path === '/places/' + route.params.id
       "
       class="mobile"
       aria-label="景點導覽"
@@ -51,6 +52,7 @@ async function share() {
       class="desktop flex items-center gap-3 border-l pl-5 font-semibold text-lg min-w-0"
     ></div>
     <div class="grow"></div>
+    <div id="companions" class="desktop flex items-center gap-3"></div>
     <button class="dark" @click="share"><Share2 />分享</button>
     <RouterLink v-if="!auth.user" to="/login" class="btn"><LogIn />登入</RouterLink>
     <details ref="accountMenu" v-else class="relative">

@@ -1,0 +1,359 @@
+<script setup lang="ts">
+import { ref, computed, onMounted, nextTick, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import {
+  Calendar,
+  Users,
+  Search,
+  TrainFront,
+  BedDouble,
+  Wallet,
+  Plus,
+  Pencil,
+  Ellipsis,
+  MapPin,
+  ChevronUp,
+  ChevronDown,
+  Map,
+  List,
+  UserPlus,
+} from '@lucide/vue'
+import { useAuth } from '@/features/auth/stores/authStore'
+import { attempt, message } from '@/shared/api/http'
+import { loadDays, saveDay, move, time, photo, type Day, dateLabel, navigation } from '../api/days'
+import RouteMap from '../components/RouteMap.vue'
+import DayEditor from '../components/DayEditor.vue'
+import '../itinerary.css'
+const auth = useAuth(),
+  route = useRoute(),
+  router = useRouter()
+const drawer = defineModel<boolean>('drawer')
+const days = ref<Day[]>([]),
+  title = ref(''),
+  googleKey = ref(''),
+  loading = ref(true),
+  active = ref(0),
+  mapOpen = ref(false),
+  saving = ref(false)
+const current = computed(
+  () => days.value.find((d) => d.localDate === route.query.day) || days.value[0],
+)
+const all = computed(() => days.value.flatMap((d) => d.items))
+const banner = computed(
+  () =>
+    all.value.find((s) => s.place.data.category === '景點' && photo(s.place)) ||
+    all.value.find((s) => photo(s.place)),
+)
+const modal = ref<{ day: Day; index?: number; add?: string }>()
+const tools = ref<HTMLDialogElement>(),
+  tool = ref('')
+const last = computed(() =>
+  days.value
+    .map((d) => d.updatedAt)
+    .sort()
+    .at(-1),
+)
+const budget = computed(() => {
+  const totals: Record<string, number> = {}
+  for (const {
+    place: { data: d },
+  } of all.value)
+    if (d.currency && d.estimatedCost != null)
+      totals[d.currency] = (totals[d.currency] || 0) + d.estimatedCost
+  return totals
+})
+function open(name: string) {
+  tool.value = name
+  drawer.value = false
+  tools.value?.showModal()
+}
+function edit(day: Day, index?: number, add?: string) {
+  message.value = ''
+  modal.value = { day, index, add }
+  drawer.value = false
+}
+function newDay() {
+  const date = new Date(days.value.at(-1)?.localDate || new Date())
+  if (days.value.length) date.setUTCDate(date.getUTCDate() + 1)
+  edit({
+    localDate: date.toISOString().slice(0, 10),
+    title: '',
+    items: [],
+    version: '',
+    updatedAt: '',
+  })
+}
+async function selectDay(day: Day) {
+  drawer.value = false
+  active.value = 0
+  await router.push({ path: '/', query: { day: day.localDate } })
+}
+async function load(date?: string, i = 0) {
+  await attempt(async () => {
+    const result = await loadDays()
+    days.value = result.days
+    title.value = result.title
+    googleKey.value = result.googleKey
+    if (date)
+      await router.replace({
+        path: '/',
+        query: { day: days.value.find((d) => d.localDate === date)?.localDate },
+      })
+    active.value = Math.min(i, Math.max(0, (current.value?.items.length || 1) - 1))
+    modal.value = undefined
+  })
+  loading.value = false
+}
+async function reorder(i: number, by: number) {
+  if (saving.value) return
+  saving.value = true
+  await attempt(async () => {
+    const d = move(current.value, i, by)
+    await saveDay(d)
+    await load(d.localDate, i + by)
+  })
+  saving.value = false
+}
+function pick(i: number, fromMap = false) {
+  active.value = i
+  if (fromMap) document.getElementById('stop-' + i)?.scrollIntoView({ block: 'nearest' })
+  else if (window.matchMedia('(max-width:1000px)').matches) mapOpen.value = true
+}
+watch(
+  () => route.query.day,
+  () => (active.value = 0),
+)
+onMounted(async () => {
+  await load()
+  if (route.query.add && current.value && auth.user) {
+    edit(current.value, current.value.items.length, String(route.query.add))
+    await router.replace({ path: '/', query: { day: current.value.localDate } })
+  }
+  if (!route.query.day && current.value?.items.length > 2) active.value = 2
+  await nextTick()
+})
+</script>
+<template>
+  <main class="workspace plan" :class="{ showDetail: mapOpen }">
+    <Teleport to="#context"
+      ><span class="truncate">{{ title }}</span
+      ><button v-if="auth.user && current" aria-label="編輯當日標題" @click="edit(current)">
+        <Pencil /></button
+    ></Teleport>
+    <Teleport to="#companions">
+      <span v-if="last" class="desktop text-slate-600 text-sm"
+        >最後更新：{{
+          new Date(last).toLocaleString('zh-TW', {
+            month: 'numeric',
+            day: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+          })
+        }}</span
+      >
+      <button class="desktop" @click="open('旅伴管理')"><Users />旅伴</button>
+      <button class="desktop border-l" @click="open('邀請旅伴')"><UserPlus />邀請</button></Teleport
+    >
+    <button
+      v-if="drawer"
+      class="mobile overlay"
+      aria-label="關閉導覽"
+      @click="drawer = false"
+    ></button>
+    <aside :class="{ opened: drawer }">
+      <img
+        v-if="banner"
+        :src="photo(banner.place)"
+        alt="旅程封面"
+        class="w-full aspect-[1.55] rounded-xl object-cover"
+      />
+      <h2>{{ title.replace(/^日本/, '').replace(/\s*\d+\s*天\s*\d+\s*夜/, '') }}</h2>
+      <p v-if="days.length">
+        {{ days[0].localDate.replaceAll('-', '.') }} –
+        {{ days.at(-1)!.localDate.slice(5).replace('-', '.') }}
+      </p>
+      <nav class="border-b my-4 pb-3">
+        <button @click="open('行程摘要')"><Calendar />行程摘要</button
+        ><button @click="open('旅伴管理')"><Users />旅伴管理</button>
+      </nav>
+      <div class="flex justify-between items-center">
+        <h3>每日行程</h3>
+        <button v-if="auth.user" aria-label="新增日期" @click="newDay"><Plus /></button>
+      </div>
+      <nav class="dates">
+        <button
+          v-for="(d, n) in days"
+          :key="d.localDate"
+          :class="{ active: d === current }"
+          @click="selectDay(d)"
+        >
+          <b>第 {{ n + 1 }} 天</b><span>{{ dateLabel(d.localDate) }}</span>
+        </button>
+      </nav>
+      <h3 class="border-t pt-4 mt-4">旅遊工具</h3>
+      <nav>
+        <RouterLink to="/places"><Search />景點搜尋</RouterLink
+        ><button @click="open('交通查詢')"><TrainFront />交通查詢</button>
+        <RouterLink to="/places?category=住宿"><BedDouble />住宿資訊</RouterLink
+        ><button @click="open('預算紀錄')"><Wallet />預算紀錄</button>
+      </nav>
+    </aside>
+    <section class="listing">
+      <p v-if="loading">載入中…</p>
+      <template v-else-if="current">
+        <div class="plan-title flex items-center gap-2 justify-between border-b">
+          <div class="min-w-0">
+            <div class="flex items-center gap-3">
+              <h1>
+                {{ Number(current.localDate.slice(5, 7)) }} 月
+                {{ Number(current.localDate.slice(8)) }} 日
+              </h1>
+              <span class="text-slate-500">{{
+                new Date(current.localDate + 'T12:00:00').toLocaleDateString('zh-TW', {
+                  weekday: 'long',
+                })
+              }}</span>
+            </div>
+            <h2>{{ current.title }}</h2>
+          </div>
+          <button
+            v-if="auth.user"
+            class="primary shrink-0"
+            @click="edit(current, current.items.length)"
+          >
+            <Plus />新增地點
+          </button>
+          <RouterLink v-else class="primary shrink-0" to="/login" title="登入後新增地點"
+            ><Plus />新增地點</RouterLink
+          ><button class="mobile" @click="mapOpen = true"><Map />地圖</button>
+        </div>
+        <p v-if="!current.items.length" class="py-10 text-center">這天還沒有安排景點</p>
+        <ol class="pt-4">
+          <li v-for="(stop, i) in current.items" :id="'stop-' + i" :key="i" class="row">
+            <span class="number">{{ i + 1 }}</span>
+            <div class="entry" :class="{ active: i === active }">
+              <button class="stop-main" :aria-pressed="i === active" @click="pick(i)">
+                <img
+                  v-if="photo(stop.place)"
+                  :src="photo(stop.place)"
+                  :alt="stop.place.data.name"
+                />
+                <div v-else class="placeholder"><MapPin /></div>
+                <div class="min-w-0 grow">
+                  <small>{{ time(stop) }}</small>
+                  <h2 class="truncate">{{ stop.place.data.name }}</h2>
+                  <p class="truncate">
+                    {{ stop.note || stop.place.data.description || stop.place.data.address }}
+                  </p>
+                </div>
+              </button>
+              <div class="controls">
+                <template v-if="auth.user"
+                  ><button
+                    v-if="i > 0"
+                    class="arrange"
+                    :aria-label="'前移第 ' + (i + 1) + ' 站'"
+                    @click="reorder(i, -1)"
+                  >
+                    <ChevronUp />
+                  </button>
+                  <button
+                    v-if="i + 1 < current.items.length"
+                    class="arrange"
+                    :aria-label="'後移第 ' + (i + 1) + ' 站'"
+                    @click="reorder(i, 1)"
+                  >
+                    <ChevronDown />
+                  </button>
+                  <button :aria-label="'編輯第 ' + (i + 1) + ' 站'" @click="edit(current, i)">
+                    <Pencil /></button
+                ></template>
+                <RouterLink
+                  class="btn"
+                  :aria-label="'查看' + stop.place.data.name"
+                  :to="'/places/' + stop.place.id"
+                  ><Ellipsis
+                /></RouterLink>
+              </div>
+            </div>
+          </li>
+        </ol>
+      </template>
+      <div v-else class="grid gap-4 justify-items-start">
+        <h1>每日行程</h1>
+        <p>尚未安排日期</p>
+        <template v-if="auth.user"
+          ><button class="primary" @click="newDay">建立第一天</button
+          ><RouterLink to="/places/new">新增地點</RouterLink></template
+        ><RouterLink to="/places">瀏覽共用景點</RouterLink>
+      </div>
+    </section>
+    <section class="right map-panel">
+      <button class="mobile back" @click="mapOpen = false"><List />返回行程</button>
+      <RouteMap
+        v-if="current"
+        :key="current.localDate + current.version"
+        :active="active"
+        :items="current.items"
+        :google-key="googleKey"
+        @pick="pick($event, true)"
+      />
+    </section>
+    <DayEditor v-if="modal" v-bind="modal" @close="modal = undefined" @done="load" />
+    <dialog ref="tools" class="day-editor">
+      <div class="flex justify-between items-center mb-4">
+        <h2>{{ tool }}</h2>
+        <button @click="tools?.close()">關閉</button>
+      </div>
+      <template v-if="tool === '行程摘要'"
+        ><p>{{ days.length }} 天 · {{ all.length }} 站</p>
+        <button
+          v-for="day in days"
+          :key="day.localDate"
+          class="w-full justify-between"
+          @click="
+            () => {
+              tools?.close()
+              selectDay(day)
+            }
+          "
+        >
+          {{ day.localDate }} {{ day.title }} · {{ day.items.length }} 站
+        </button></template
+      >
+      <template v-if="tool === '交通查詢' && current"
+        ><a
+          v-for="(s, i) in current.items.slice(1)"
+          :key="i"
+          class="btn"
+          :href="navigation(current.items.slice(i, i + 2))"
+          target="_blank"
+          rel="noopener"
+          >{{ current.items[i].place.data.name }} → {{ s.place.data.name }}</a
+        >
+        <p v-if="current.items.length < 2">請先安排至少兩站。</p></template
+      >
+      <template v-if="tool === '預算紀錄'"
+        ><h3>全程預估</h3>
+        <p v-for="(sum, c) in budget" :key="c">{{ c }} {{ sum.toLocaleString() }}</p>
+        <RouterLink
+          v-for="s in all"
+          :key="s.place.id + s.startTime"
+          class="flex py-2 justify-between"
+          :to="'/places/' + s.place.id + (auth.user ? '/edit' : '')"
+          >{{ s.place.data.name }}
+          <span
+            >{{ s.place.data.currency }} {{ s.place.data.estimatedCost ?? '未填' }}</span
+          ></RouterLink
+        ></template
+      >
+      <template v-if="tool.includes('旅伴')"
+        ><RouterLink v-if="auth.user?.isAdmin" class="primary" to="/admin/users"
+          >管理旅伴帳號</RouterLink
+        >
+        <p v-else>由管理員建立旅伴帳號。已擁有帳號的旅伴可以登入後共同編輯。</p>
+        <RouterLink v-if="!auth.user" class="btn" to="/login">登入</RouterLink></template
+      >
+    </dialog>
+  </main>
+</template>

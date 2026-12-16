@@ -37,6 +37,8 @@ services.AddRateLimiter(o =>
     o.RejectionStatusCode = 429;
     o.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(c => HttpMethods.IsGet(c.Request.Method) ? RateLimitPartition.GetNoLimiter("read") : RateLimitPartition.GetFixedWindowLimiter((c.Connection.RemoteIpAddress?.ToString() ?? "local") + c.Request.Path.StartsWithSegments("/api/v1/auth/login"), _ => new FixedWindowRateLimiterOptions { PermitLimit = c.Request.Path.StartsWithSegments("/api/v1/auth/login") ? 25 : 180, Window = TimeSpan.FromMinutes(1) }));
 });
+services.AddScoped<IDays, Days>();
+services.AddScoped<ItineraryService>();
 services.AddScoped<IPlaces, Places>(); services.AddScoped<PlaceService>(); services.AddScoped<PlaceValidator>();
 services.AddSingleton(new Access(config.GetValue<bool>("Private")));
 var root = config["Images"] ?? Path.Combine(builder.Environment.ContentRootPath, "uploads");
