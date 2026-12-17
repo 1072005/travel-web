@@ -51,7 +51,10 @@ function selectAccount(a?: Account) {
       <div v-for="l in logs" :key="l.id" class="border-b py-3">
         <p>
           {{ new Date(l.createdAt).toLocaleString() }} · {{ l.source }} ·
-          {{ users.find((a) => a.id === l.actorId)?.userName }}
+          {{
+            users.find((a) => a.id === l.actorId)?.displayName ||
+            users.find((a) => a.id === l.actorId)?.userName
+          }}
         </p>
         <details>
           <summary>

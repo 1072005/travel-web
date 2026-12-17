@@ -43,3 +43,5 @@
 PATCH 傳如 `{"description":"公園散步"}`，省略欄位不改，選填欄位傳 null 可清除。名稱最多 200 字，說明 4000 字，地址 500 字。分類為景點、餐廳、購物、住宿、交通、運動、其他，狀態為 Proposed、Confirmed、Visited、Skipped。連結僅 http 或 https。
 
 ProblemDetails 錯誤以 HTTP 狀態判斷。400 格式或 CSRF、401 需登入、403 無權或需改密碼、404 查無資源、409 重複或上限、412 版本衝突、413 圖片過大、415 不支援、428 缺少版本、429 限速。412 時保留草稿，重新查詢後再決定合併。
+
+PUT /api/v1/auth/display-name 僅能修改本人公開暱稱，displayName 最多 24 字，留空移除。需登入並提供 CSRF。

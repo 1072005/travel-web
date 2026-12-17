@@ -3,6 +3,7 @@ import { http } from '@/shared/api/http'
 export type Account = {
   id: string
   userName: string
+  displayName?: string | null
   isActive: boolean
   isAdmin: boolean
   mustChangePassword: boolean
@@ -20,6 +21,9 @@ export const useAuth = defineStore('auth', {
     async change(oldPassword: string, password: string) {
       await http.post('auth/change-password', { oldPassword, password })
       await this.refresh()
+    },
+    async rename(displayName: string) {
+      this.user = (await http.put<Account>('auth/display-name', { displayName })).data
     },
     async logout() {
       await http.post('auth/logout')

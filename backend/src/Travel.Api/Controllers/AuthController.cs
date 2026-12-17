@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Antiforgery;
 using Travel.Application;
 namespace Travel.Api.Controllers;
 
+public record ProfileName(string? DisplayName);
 public record Login(string UserName, string Password);
 public record Change(string OldPassword, string Password);
 public record Reset(string Password);
@@ -11,6 +12,7 @@ public record Toggle(bool? IsActive);
 public class AuthController(IAccounts accounts) : ControllerBase
 {
     [HttpGet("csrf")] public object Csrf([FromServices] IAntiforgery csrf) => new { token = csrf.GetAndStoreTokens(HttpContext).RequestToken };
+    [HttpPut("display-name")] public Task<Actor> DisplayNameAsync(ProfileName body) => accounts.DisplayNameAsync(User, body.DisplayName);
     [HttpGet("me")] public async Task<Actor?> MeAsync() => User.Identity!.IsAuthenticated ? await accounts.RequireAsync(User, changing: true) : null;
     [HttpPost("login")] public Task<Actor> LoginAsync(Login body) => accounts.LoginAsync(body.UserName, body.Password);
     [HttpPost("logout")] public Task LogoutAsync() => accounts.LogoutAsync();

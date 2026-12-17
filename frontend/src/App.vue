@@ -56,8 +56,13 @@ async function share() {
     <button v-if="route.path !== '/join'" class="dark" @click="share"><Share2 />分享</button>
     <RouterLink v-if="!auth.user" to="/login" class="btn"><LogIn />登入</RouterLink>
     <details ref="accountMenu" v-else class="relative">
-      <summary>{{ auth.user.userName }}</summary>
+      <summary class="max-w-40 truncate" :title="auth.user.displayName || auth.user.userName">
+        {{ auth.user.displayName || auth.user.userName }}
+      </summary>
       <nav class="popover">
+        <RouterLink v-if="!auth.user.mustChangePassword" to="/account/profile"
+          >修改顯示名稱</RouterLink
+        >
         <RouterLink to="/account/password">修改密碼</RouterLink
         ><RouterLink v-if="auth.user.isAdmin" to="/admin/users">帳號管理</RouterLink
         ><RouterLink v-if="auth.user.isAdmin" to="/admin/history">編輯紀錄</RouterLink

@@ -186,3 +186,5 @@ frontend/tsconfig.json
 frontend/vite.config.ts
 README.md
 ~~~
+
+ProfileView.vue 經 authStore、AuthController、IAccounts 修改 Identity 的 DisplayName，不改登入識別、OAuth 主體和歷史別名。

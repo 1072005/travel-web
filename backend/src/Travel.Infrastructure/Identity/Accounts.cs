@@ -9,15 +9,26 @@ public class Accounts(UserManager<ApplicationUser> users, SignInManager<Applicat
     public async Task<Board> BoardAsync()
     {
         var board = await db.Set<BoardSettings>().AsNoTracking().FirstOrDefaultAsync();
-        var members = await users.Users.AsNoTracking().Where(u => u.IsActive && u.PasswordHash != null).OrderByDescending(u => u.IsAdmin).ThenBy(u => u.UserName).Select(u => new { u.Id, u.AvatarKey, u.IsAdmin }).ToArrayAsync();
+        var members = await users.Users.AsNoTracking().Where(u => u.IsActive && u.PasswordHash != null).OrderByDescending(u => u.IsAdmin).ThenBy(u => u.UserName).Select(u => new { u.Id, u.AvatarKey, u.IsAdmin, u.DisplayName }).ToArrayAsync();
         var edits = await db.AuditLogs.Where(a => a.CreatedAt > access.DemoDataThrough)
             .GroupBy(a => a.ActorId).Select(g => new { Id = g.Key, Last = g.Max(a => a.CreatedAt) })
             .OrderByDescending(e => e.Last).ToArrayAsync();
         static string Alias(Guid id) => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(id.ToByteArray()))[..12];
         var contributors = edits.Select(e => e.Id).ToHashSet();
         var active = members.Select(m => m.Id).ToHashSet();
-        return new(board?.Title, board == null ? "" : Convert.ToBase64String(board.Version), members.Where(m => !m.IsAdmin || contributors.Contains(m.Id) || m.AvatarKey != null).Select(m => new Member(Alias(m.Id), m.AvatarKey != null, m.AvatarKey)).ToArray(),
+        return new(board?.Title, board == null ? "" : Convert.ToBase64String(board.Version), members.Where(m => !m.IsAdmin || contributors.Contains(m.Id) || m.AvatarKey != null || m.DisplayName != null).Select(m => new Member(Alias(m.Id), m.AvatarKey != null, m.AvatarKey, m.DisplayName)).ToArray(),
             edits.Where(e => active.Contains(e.Id)).Select(e => Alias(e.Id)).ToArray(), edits.FirstOrDefault()?.Last);
+    }
+    public async Task<Actor> DisplayNameAsync(ClaimsPrincipal principal, string? name)
+    {
+        var actor = await RequireAsync(principal);
+        var value = name?.Trim();
+        if (value is { Length: > 24 } || value?.Any(char.IsControl) == true)
+            throw new Fault(400, "顯示名稱最多 24 字，不可包含控制字元");
+        var user = await users.FindByIdAsync(actor.Id.ToString()) ?? throw new Fault(404, "找不到帳號");
+        user.DisplayName = string.IsNullOrEmpty(value) ? null : value;
+        if (!(await users.UpdateAsync(user)).Succeeded) throw new Fault(409, "無法儲存，請重新整理後再試");
+        return View(user);
     }
     public async Task RenameAsync(Guid actor, string title, string version)
     {
@@ -50,7 +61,7 @@ public class Accounts(UserManager<ApplicationUser> users, SignInManager<Applicat
         var result = await users.ResetPasswordAsync(u, token, password);
         if (!result.Succeeded) throw new Fault(400, "邀請已失效或密碼不符合規則");
     }
-    static Actor View(ApplicationUser u) => new(u.Id, u.UserName!, u.IsAdmin, u.IsActive, u.MustChangePassword);
+    static Actor View(ApplicationUser u) => new(u.Id, u.UserName!, u.IsAdmin, u.IsActive, u.MustChangePassword, u.DisplayName);
     static void Check(IdentityResult result)
     {
         if (!result.Succeeded) throw new Fault(result.Errors.Any(x => x.Code == "DuplicateUserName") ? 409 : 400, "請確認帳號未重複，密碼至少 10 碼且含大小寫、數字與符號。");
@@ -80,7 +91,7 @@ public class Accounts(UserManager<ApplicationUser> users, SignInManager<Applicat
         Check(await users.ChangePasswordAsync(u, oldPassword, password));
         await sign.RefreshSignInAsync(u);
     }
-    public Task<Actor[]> ListAsync() => users.Users.OrderBy(u => u.UserName).Select(u => new Actor(u.Id, u.UserName!, u.IsAdmin, u.IsActive, u.MustChangePassword)).ToArrayAsync();
+    public Task<Actor[]> ListAsync() => users.Users.OrderBy(u => u.UserName).Select(u => new Actor(u.Id, u.UserName!, u.IsAdmin, u.IsActive, u.MustChangePassword, u.DisplayName)).ToArrayAsync();
     public async Task<Actor> CreateAsync(string name, string password)
     {
         var u = new ApplicationUser { UserName = name }; Check(await users.CreateAsync(u, password)); return View(u);
