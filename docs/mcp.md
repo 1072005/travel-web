@@ -3,7 +3,7 @@
 使用 ModelContextProtocol.AspNetCore 2.4.1、OpenIddict 7.10.1、Stateless Streamable HTTP。/mcp 只接受 OAuth Bearer。禁止把網站 Cookie、密碼或 token 放入提示詞。外部用戶端需要可達的 HTTPS 站台與可信憑證。
 
 1. 設定 ISSUER 為站台來源、CLIENT_ID 為唯一的公開用戶端識別、CALLBACK 為應用程式的確切 redirect URI。執行 `docker compose run --rm api --register-client`。同一 Client ID 會更新權限與回呼。每個應用程式各自註冊。沒有自動動態註冊。
-2. 用戶端設定 ISSUER 後接 /mcp，從 401 WWW-Authenticate 讀取 /.well-known/oauth-protected-resource/mcp 與 /.well-known/oauth-authorization-server。以授權碼流程請求 /connect/authorize，指定 PKCE S256、state、resource 為完整 MCP URI、scope 為 places.read 和／或 places.write。使用者登入並確認同意。用戶端驗證 state，以 code、client_id、redirect_uri、code_verifier POST /connect/token。到期後重新授權。
+2. 用戶端設定 ISSUER 後接 /mcp，從 401 WWW-Authenticate 讀取 /.well-known/oauth-protected-resource/mcp 與 /.well-known/oauth-authorization-server。以授權碼流程請求 /connect/authorize，指定 PKCE S256、state、resource 為完整 MCP URI、查詢使用 places.read，編輯景點加上 places.write，編排行程加上 itinerary.write。使用者登入並確認同意。用戶端驗證 state，以 code、client_id、redirect_uri、code_verifier POST /connect/token。到期後重新授權。
 3. SDK 驗證 issuer、audience、有效期與 token 記錄。每次呼叫複查帳號。讀與寫分別檢查 scope。沒有刪除、下載 URL、上傳圖片或帳號管理工具。
 
 |工具|參數|
@@ -14,6 +14,15 @@
 |update_place|place_id、expected_version、changes 物件，只傳指定欄位|
 
 structuredContent 包含 code、places 與 error。使用者查到重名時需確認 ID。建立重試請沿用相同 request_id 和相同欄位順序與內容，舊版修改回傳 412。示例 `{"request_id":"demo-001","name":"大阪城","category":"景點","fields":{"durationMinutes":90}}`。
+
+## 每日行程
+
+舊連線要重新授權。用戶端須同時取得 places.read 和 itinerary.write 才能新增、修改站點。輸出包含 code、days、error。請把日期、起訖時間和交通備註存在每日行程，不要放在景點說明。
+
+1. 以 list_itinerary 查詢 date（YYYY-MM-DD），未指定時回傳全部。確認當天的 version、站號 number、placeId 及時間。若需要新景點，先 list_places 查重。
+2. 新增站點使用 add_itinerary_item，提供 date、place_id、start_time、end_time、request_id。時間以當地 24 小時制 HH:mm 表示。已有日期需傳 expected_version，首次建立日期可指定 title。相同請求重試不會重複新增。多站請依序提交並沿用上一步回傳的 version。
+3. 修改站點使用 update_itinerary_item，傳 date、number、expected_version 及需要調整的欄位。可改時間、景點、note 及當日 title。依開始時間排序，下一次編輯須使用新站號及版本。412 需重新讀取，403 需重新授權。
+4. 再次查詢 list_itinerary 確認儲存結果。網站重新整理後顯示最新行程。未提供刪除工具。
 
 ## Inspector 驗證
 

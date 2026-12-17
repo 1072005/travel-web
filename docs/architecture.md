@@ -7,6 +7,7 @@ flowchart LR
   Nginx --> Controllers
   Client --> Nginx --> PlaceTools
   Controllers --> Application
+  Nginx --> ItineraryTools --> ItineraryService
   PlaceTools --> Application
   Infrastructure --> Application --> Domain
   Infrastructure --> SQLServer
@@ -63,6 +64,7 @@ backend/src/Travel.Api/Controllers/CompanionsController.cs
 backend/src/Travel.Api/Controllers/ItineraryController.cs
 backend/src/Travel.Api/Controllers/PlaceImagesController.cs
 backend/src/Travel.Api/Controllers/PlacesController.cs
+backend/src/Travel.Api/Mcp/Tools/ItineraryTools.cs
 backend/src/Travel.Api/Mcp/Tools/PlaceTools.cs
 backend/src/Travel.Api/packages.lock.json
 backend/src/Travel.Api/Program.cs

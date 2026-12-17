@@ -19,7 +19,7 @@ const fields = {
   client_id: 'travel-client',
   redirect_uri: 'http://localhost:9888/callback',
   response_type: 'code',
-  scope: 'places.read places.write',
+  scope: 'places.read places.write itinerary.write',
   resource: issuer + '/mcp',
   code_challenge: createHash('sha256').update(verifier).digest('base64url'),
   code_challenge_method: 'S256',
