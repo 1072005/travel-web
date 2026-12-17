@@ -24,7 +24,7 @@ public partial class ApiTests
         await Remote.RegisterAsync(factory.Services, new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { { "Callback", callback }, { "ClientId", clientId } }).Build(), secret);
         var verifier = WebEncoders.Base64UrlEncode(RandomNumberGenerator.GetBytes(48));
         var challenge = WebEncoders.Base64UrlEncode(SHA256.HashData(System.Text.Encoding.ASCII.GetBytes(verifier)));
-        var fields = new Dictionary<string, string> { { "client_id", clientId }, { "redirect_uri", callback }, { "resource", "https://localhost:7443/mcp" }, { "response_type", "code" }, { "scope", "places.read places.write" }, { "code_challenge", challenge }, { "code_challenge_method", "S256" } };
+        var fields = new Dictionary<string, string> { { "client_id", clientId }, { "redirect_uri", callback }, { "resource", "https://localhost:7443/mcp" }, { "response_type", "code" }, { "scope", confidential ? "places.read places.write itinerary.write" : "places.read places.write" }, { "code_challenge", challenge }, { "code_challenge_method", "S256" } };
         const string state = "muse+test/state=1&next=%23";
         fields["state"] = state;
         var metadata = await c.GetFromJsonAsync<JsonElement>("/.well-known/oauth-protected-resource/mcp");
@@ -70,7 +70,7 @@ public partial class ApiTests
         var access = (await token.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("access_token").GetString();
         client.DefaultRequestHeaders.Authorization = new("Bearer", access);
         await using var mcp = await McpClient.CreateAsync(new HttpClientTransport(new() { Endpoint = new Uri("https://localhost/mcp"), TransportMode = HttpTransportMode.StreamableHttp }, client));
-        Assert.Equal(4, (await mcp.ListToolsAsync()).Count);
+        Assert.Equal(7, (await mcp.ListToolsAsync()).Count);
         var key = Guid.NewGuid().ToString();
         async Task<JsonElement> Call(string name, Dictionary<string, object?> args)
         {
@@ -90,7 +90,42 @@ public partial class ApiTests
         Assert.Equal(412, (await Call("update_place", edit)).GetProperty("code").GetInt32());
         Assert.Equal("大阪公園", (await Body(await c.GetAsync("places/" + id))).Data.Name);
         Assert.Equal(200, (await Call("list_places", new())).GetProperty("code").GetInt32());
+        var day = new DateOnly(2800, 1, 1).AddDays(Random.Shared.Next(80000)).ToString("yyyy-MM-dd");
+        var add = new Dictionary<string, object?> {
+            ["date"] = day, ["place_id"] = id, ["start_time"] = "09:00", ["end_time"] = "10:00",
+            ["note"] = "搭車", ["request_id"] = Guid.NewGuid().ToString()
+        };
+        var scheduled = await Call("add_itinerary_item", add);
+        Assert.Equal(confidential ? 200 : 403, scheduled.GetProperty("code").GetInt32());
+        if (confidential)
+        {
+            JsonElement Day(JsonElement r) => r.GetProperty("days")[0];
+            var replay = await Call("add_itinerary_item", add);
+            Assert.Equal(1, Day(replay).GetProperty("items").GetArrayLength());
+            add["start_time"] = "08:00";
+            Assert.Equal(409, (await Call("add_itinerary_item", add)).GetProperty("code").GetInt32());
+            add["request_id"] = Guid.NewGuid().ToString();
+            add["expected_version"] = Day(scheduled).GetProperty("version").GetString();
+            add["end_time"] = "08:30";
+            var second = await Call("add_itinerary_item", add);
+            var change = new Dictionary<string, object?> {
+                ["date"] = day, ["number"] = 1, ["expected_version"] = Day(second).GetProperty("version").GetString(),
+                ["start_time"] = "11:00", ["end_time"] = "10:30", ["note"] = "改搭地鐵"
+            };
+            Assert.Equal(400, (await Call("update_itinerary_item", change)).GetProperty("code").GetInt32());
+            change["end_time"] = "11:30";
+            Assert.Equal(200, (await Call("update_itinerary_item", change)).GetProperty("code").GetInt32());
+            Assert.Equal(412, (await Call("update_itinerary_item", change)).GetProperty("code").GetInt32());
+            var read = Day(await Call("list_itinerary", new() { ["date"] = day }));
+            Assert.Equal("11:00", read.GetProperty("items")[1].GetProperty("startTime").GetString());
+            var webDays = await c.GetFromJsonAsync<JsonElement>("itinerary");
+            var entries = webDays.GetProperty("days").EnumerateArray().Single(d => d.GetProperty("localDate").GetString() == day).GetProperty("items");
+            Assert.Equal("改搭地鐵", entries[1].GetProperty("note").GetString());
+            Assert.Equal("搭車", entries[0].GetProperty("note").GetString());
+            Assert.Equal(p.GetProperty("data").GetProperty("description").GetRawText(), entries[1].GetProperty("place").GetProperty("data").GetProperty("description").GetRawText());
+        }
         var logs = await admin.GetFromJsonAsync<JsonElement>("admin/audit-logs");
+        if (confidential) Assert.Contains(logs.EnumerateArray(), l => l.GetProperty("source").GetString() == "MCP" && l.GetProperty("action").GetString() == "save-day");
         Assert.Contains(logs.EnumerateArray(), l => l.GetProperty("source").GetString() == "MCP" && l.GetProperty("actorId").GetGuid() == account && l.GetProperty("entityId").GetString() == id);
         var web = await Body(await c.GetAsync("places/" + id)); Match(c, web);
         await Body(await c.PatchAsJsonAsync("places/" + id, new { name = "更新後" }));

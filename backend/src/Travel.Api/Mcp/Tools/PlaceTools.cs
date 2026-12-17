@@ -20,12 +20,12 @@ public class PlaceTools(PlaceService service, IHttpContextAccessor context)
     public Task<ToolResult> ListAsync(CancellationToken ct, string? category = null, string? keyword = null, string? status = null, int page = 1) => Run("places.read", u => service.ListAsync(u, category, keyword, status, page, 20, ct));
     [McpServerTool(Name = "get_place", UseStructuredContent = true)]
     public Task<ToolResult> GetAsync(Guid place_id, CancellationToken ct) => Run("places.read", async u => [await service.GetAsync(u, place_id, ct)]);
-    [McpServerTool(Name = "create_place", UseStructuredContent = true)]
+    [McpServerTool(Name = "create_place", UseStructuredContent = true), Description("只建立景點。日期、起訖時間、順序和行程備註請用 add_itinerary_item 排入每日行程，勿寫入 description。")]
     public Task<ToolResult> CreateAsync(string request_id, string name, string category, CancellationToken ct, JsonObject? fields = null) => Run("places.write", async u =>
     {
         var data = fields ?? new(); data["name"] = name; data["category"] = category;
         return [await service.WriteAsync(u, null, null, data, "create", ct, request_id ?? "")];
     });
-    [McpServerTool(Name = "update_place", UseStructuredContent = true), Description("只修改使用者指定欄位。使用查詢取得的 ID 與版本，不猜測 ID。")]
+    [McpServerTool(Name = "update_place", UseStructuredContent = true), Description("僅改景點資料。改行程時間、順序或備註須用 update_itinerary_item，勿寫入 description。使用查詢取得的 ID 與版本，不猜測 ID。")]
     public Task<ToolResult> UpdateAsync(Guid place_id, string expected_version, JsonObject changes, CancellationToken ct) => Run("places.write", async u => [await service.WriteAsync(u, place_id, expected_version, changes, "update", ct)]);
 }

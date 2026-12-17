@@ -17,7 +17,7 @@ public static class Remote
             o.SetIssuer(new Uri(issuer));
             o.SetAuthorizationEndpointUris("/connect/authorize").SetTokenEndpointUris("/connect/token");
             o.AllowAuthorizationCodeFlow().RequireProofKeyForCodeExchange();
-            o.RegisterResources(issuer + "/mcp"); o.RegisterScopes("places.read", "places.write");
+            o.RegisterResources(issuer + "/mcp"); o.RegisterScopes("places.read", "places.write", "itinerary.write");
             if (dev) o.AddEphemeralEncryptionKey().AddEphemeralSigningKey();
             else if (config["Certificates"] is string path)
             {
@@ -27,7 +27,7 @@ public static class Remote
             else throw new InvalidOperationException("Certificates required");
             o.UseAspNetCore().EnableAuthorizationEndpointPassthrough().EnableTokenEndpointPassthrough();
         }).AddValidation(o => { o.UseLocalServer(); o.AddAudiences(issuer + "/mcp"); o.EnableTokenEntryValidation(); o.UseAspNetCore(); });
-        services.AddMcpServer().WithHttpTransport(o => o.SessionMode = HttpServerSessionMode.Stateless).WithTools<PlaceTools>();
+        services.AddMcpServer().WithHttpTransport(o => o.SessionMode = HttpServerSessionMode.Stateless).WithTools<PlaceTools>().WithTools<ItineraryTools>();
     }
     public static async Task RegisterAsync(IServiceProvider provider, IConfiguration config, string? secret = null)
     {
@@ -40,7 +40,7 @@ public static class Remote
             ClientSecret = secret,
             ConsentType = ConsentTypes.Explicit,
             RedirectUris = { new Uri(config["Callback"] ?? throw new Exception("Callback required")) },
-            Permissions = { Permissions.Prefixes.Resource + (config["Issuer"] ?? "https://localhost:7443").TrimEnd('/') + "/mcp", Permissions.Endpoints.Authorization, Permissions.Endpoints.Token, Permissions.GrantTypes.AuthorizationCode, Permissions.ResponseTypes.Code, Permissions.Prefixes.Scope + "places.read", Permissions.Prefixes.Scope + "places.write" }
+            Permissions = { Permissions.Prefixes.Resource + (config["Issuer"] ?? "https://localhost:7443").TrimEnd('/') + "/mcp", Permissions.Endpoints.Authorization, Permissions.Endpoints.Token, Permissions.GrantTypes.AuthorizationCode, Permissions.ResponseTypes.Code, Permissions.Prefixes.Scope + "places.read", Permissions.Prefixes.Scope + "places.write", Permissions.Prefixes.Scope + "itinerary.write" }
         };
         if (secret != null && descriptor.RedirectUris.Any(uri => uri.Scheme != Uri.UriSchemeHttps))
             throw new InvalidOperationException("Confidential clients require an HTTPS callback.");

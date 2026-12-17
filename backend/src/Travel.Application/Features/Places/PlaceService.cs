@@ -46,7 +46,7 @@ public class PlaceService(IPlaces store, IAccounts accounts, PlaceValidator vali
         {
             if (string.IsNullOrWhiteSpace(requestId) || requestId.Length > 100) throw new Fault(400, "request_id 格式錯誤");
             if (await store.ReplayAsync(actor.Id, requestId, ct) is { } old)
-                return old.PayloadHash == hash ? JsonSerializer.Deserialize<PlaceView>(old.ResultJson)! : throw new Fault(409, "request_id 已用於不同資料");
+                return old.ToolName == "create_place" && old.PayloadHash == hash ? JsonSerializer.Deserialize<PlaceView>(old.ResultJson)! : throw new Fault(409, "request_id 已用於不同資料");
         }
         var p = create ? new Place { CreatedBy = actor.Id } : await FindAsync(id!.Value, action == "restore", ct);
         if (!create)
