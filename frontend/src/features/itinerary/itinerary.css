@@ -524,3 +524,100 @@
     filter: saturate(0.68) brightness(1.15) contrast(0.89) opacity(0.69);
   }
 }
+@media (min-width: 1001px) {
+  .plan .listing ol:has(.entry:hover) .entry.active:not(:hover) {
+    background: transparent;
+  }
+  .plan .stop-main:hover {
+    background: transparent;
+  }
+  .plan .stop-main p {
+    font-size: 16px;
+    font-weight: 600;
+    color: #606269;
+  }
+  .plan .entry h2,
+  .plan .plan-title h2 {
+    -webkit-text-stroke: 0.65px;
+    color: #0a0a0a;
+  }
+  .plan .plan-title h2 {
+    font-size: 26px;
+  }
+  .plan nav button,
+  .plan nav a,
+  .plan .dates button {
+    font-size: 18px;
+    font-weight: 650;
+  }
+  .plan .dates span {
+    font-weight: 600;
+  }
+  .plan .dates {
+    margin-inline: -8px;
+  }
+  .plan .dates button {
+    padding-inline: 18px;
+    gap: 15px;
+  }
+  .plan .dates button b {
+    min-width: 65px;
+  }
+  .plan .dates button:before {
+    flex: none;
+  }
+  .plan .entry .portrait {
+    margin-right: 22px;
+  }
+  .plan .entry:hover .portrait {
+    margin-right: 0;
+  }
+  .plan .entry .controls:has(.arrange) .portrait {
+    margin-right: 2px;
+  }
+  .plan .pin-card b {
+    font-weight: 800;
+    -webkit-text-stroke: 0.35px;
+  }
+  #context {
+    font-size: 21px;
+  }
+  #companions .text-sm {
+    font-size: 17px;
+    font-weight: 600;
+  }
+  .plan-title .primary {
+    font-size: 18px;
+  }
+}
+@media (min-width: 1300px) {
+  header:has(#companions .stack) {
+    padding-inline: 30px;
+    gap: 24px;
+  }
+  header:has(#companions .stack) .brand {
+    font-size: 33px;
+    letter-spacing: 1px;
+  }
+  header:has(#companions .stack) .brand svg {
+    width: 42px;
+    height: 42px;
+  }
+  #context {
+    padding-left: 27px;
+  }
+  #companions .portrait {
+    width: 44px;
+    height: 44px;
+  }
+}
+@media (min-width: 1001px) and (max-width: 1230px) {
+  .plan .dates button {
+    font-size: 15px;
+    padding: 6px;
+    gap: 5px;
+  }
+  .plan .dates button b {
+    min-width: 55px;
+  }
+}

@@ -1,5 +1,17 @@
 # HTTP 合約
 
+新增行程與旅伴端點同樣適用下方同源與 CSRF 設定。
+
+|路徑|行為|
+|---|---|
+|GET itinerary|日期、標題、版本、每日有序 items、站點內容與瀏覽器地圖配置|
+|PUT itinerary/{yyyy-MM-dd}|title、items，每站帶 placeId、startTime、endTime（HH:mm:ss）、note。新日期免版本，既有日期需 If-Match|
+|DELETE itinerary/{yyyy-MM-dd}|帶當日版本，只移除當日安排|
+|GET companions|旅伴公開別名、頭像狀態與共用標題版本|
+|PUT companions/title|title，已有版本帶 If-Match|
+|POST companions/invite、companions/join|管理員傳 userName 取得一次性 id 及 token，加入時傳 id、token、password|
+|POST companions/{id}/avatar、GET companions/avatar/{alias}|上傳本人頭像或管理員設定頭像、依瀏覽權限讀取|
+
 同源 /api/v1，JSON 使用 camelCase。開發環境可查 /openapi/v1.json。GET auth/csrf 回傳 token；保留 Cookie 並在所有非 GET 請求附加 X-CSRF。身分切換後重新取 token。輸入只傳明列的業務欄位。景點版本為 Base64，If-Match 以雙引號包住。建立以外的景點與圖片寫入成功後使用回應中的新 version。
 
 |路徑|行為|
