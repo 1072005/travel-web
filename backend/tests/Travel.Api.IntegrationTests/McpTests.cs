@@ -25,6 +25,12 @@ public partial class ApiTests
         var verifier = WebEncoders.Base64UrlEncode(RandomNumberGenerator.GetBytes(48));
         var challenge = WebEncoders.Base64UrlEncode(SHA256.HashData(System.Text.Encoding.ASCII.GetBytes(verifier)));
         var fields = new Dictionary<string, string> { { "client_id", clientId }, { "redirect_uri", callback }, { "resource", "https://localhost:7443/mcp" }, { "response_type", "code" }, { "scope", "places.read places.write" }, { "code_challenge", challenge }, { "code_challenge_method", "S256" } };
+        const string state = "muse+test/state=1&next=%23";
+        fields["state"] = state;
+        var metadata = await c.GetFromJsonAsync<JsonElement>("/.well-known/oauth-protected-resource/mcp");
+        var discovery = await c.GetFromJsonAsync<JsonElement>("/.well-known/oauth-authorization-server");
+        var issuer = discovery.GetProperty("issuer").GetString();
+        Assert.Equal(issuer, metadata.GetProperty("authorization_servers")[0].GetString());
         var consentPage = await c.GetAsync(QueryHelpers.AddQueryString("/connect/authorize", fields!));
         var html = await consentPage.EnsureSuccessStatusCode().Content.ReadAsStringAsync();
         Assert.Equal($"default-src 'none'; frame-ancestors 'none'; form-action 'self' {callback}",
@@ -47,7 +53,10 @@ public partial class ApiTests
             Assert.Equal(callback, destination.GetLeftPart(UriPartial.Path));
         }
         else destination = consent.Headers.Location!;
-        var code = QueryHelpers.ParseQuery(destination.Query)["code"].ToString();
+        var query = QueryHelpers.ParseQuery(destination.Query);
+        Assert.Equal(issuer, query["iss"].ToString());
+        Assert.Equal(state, query["state"].ToString());
+        var code = query["code"].ToString();
         using var client = Client();
         var exchange = new Dictionary<string, string> { { "client_id", clientId }, { "code", code }, { "redirect_uri", callback }, { "grant_type", "authorization_code" }, { "code_verifier", verifier } };
         if (secret != null)
