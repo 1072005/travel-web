@@ -18,6 +18,17 @@ public partial class ApiTests
         async Task<string[]> Editors() => (await guest.GetFromJsonAsync<JsonElement>("companions"))
             .GetProperty("editors").Deserialize<string[]>()!;
         Assert.DoesNotContain(alias, await Editors());
+        const string display = "旅人小安";
+        Assert.Equal(401, (int)(await guest.PutAsJsonAsync("auth/display-name", new { displayName = display })).StatusCode);
+        Assert.Equal(400, (int)(await member.PutAsJsonAsync("auth/display-name", new { displayName = new string('x', 25) })).StatusCode);
+        (await member.PutAsJsonAsync("auth/display-name", new { displayName = " " + display + " " })).EnsureSuccessStatusCode();
+        var self = await member.GetFromJsonAsync<JsonElement>("auth/me");
+        Assert.Equal(name, self.GetProperty("userName").GetString());
+        Assert.Equal(display, self.GetProperty("displayName").GetString());
+        var people = (await guest.GetFromJsonAsync<JsonElement>("companions")).GetProperty("people");
+        Assert.Equal(display, people.EnumerateArray().Single(p => p.GetProperty("alias").GetString() == alias).GetProperty("displayName").GetString());
+        Assert.DoesNotContain(name, people.GetRawText());
+        Assert.DoesNotContain(alias, await Editors());
         var a = await Create(admin);
         var b = await Create(admin);
         var date = new DateOnly(2400, 1, 1).AddDays(Random.Shared.Next(90000));

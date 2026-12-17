@@ -17,6 +17,11 @@ const router = createRouter({
     { path: '/places', component: List },
     { path: '/places/:id', component: List },
     { path: '/login', component: Auth },
+    {
+      path: '/account/profile',
+      component: () => import('@/features/auth/views/ProfileView.vue'),
+      meta: { login: true },
+    },
     { path: '/account/password', component: Auth, meta: { login: true } },
     { path: '/places/new', component: edit, meta: { login: true } },
     { path: '/places/:id/edit', component: edit, meta: { login: true } },

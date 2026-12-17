@@ -1,5 +1,5 @@
 import { http } from '@/shared/api/http'
-export type Member = { alias: string; photo: boolean }
+export type Member = { alias: string; photo: boolean; displayName?: string | null }
 export type Board = {
   title: string | null
   version: string

@@ -419,8 +419,14 @@ onMounted(async () => {
         ><button class="primary">儲存名稱</button>
         <p>{{ message }}</p>
       </form>
-      <div v-if="tool === '編輯者'" class="flex gap-2">
-        <PortraitBadge v-for="person in editors" :key="person.alias" :member="person" />
+      <div v-if="tool === '編輯者'" class="grid gap-2">
+        <div
+          v-for="person in editors"
+          :key="person.alias"
+          class="flex items-center gap-2 break-all"
+        >
+          <PortraitBadge :member="person" />{{ person.displayName || '旅伴' }}
+        </div>
         {{ editors.length }} 位編輯者
       </div>
       <PeoplePanel v-if="tool.includes('旅伴')" :key="tool" :people="info.people" />

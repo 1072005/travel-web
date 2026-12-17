@@ -33,11 +33,13 @@ function photo(e: Event) {
 <template>
   <div class="grid gap-4">
     <div class="flex flex-wrap gap-2 items-center">
-      <PortraitBadge v-for="person in people" :key="person.alias" :member="person" />{{
-        people.length
-      }}
+      <div v-for="person in people" :key="person.alias" class="flex items-center gap-2 break-all">
+        <PortraitBadge :member="person" />{{ person.displayName || '旅伴' }}
+      </div>
+      {{ people.length }}
       位旅伴
     </div>
+    <RouterLink v-if="auth.user" class="btn border" to="/account/profile">修改顯示名稱</RouterLink>
     <label v-if="auth.user"
       >更換我的公開頭像（最多 1 MB）<input
         type="file"

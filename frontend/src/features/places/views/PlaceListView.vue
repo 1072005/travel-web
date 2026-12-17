@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
+import { board, type Member } from '@/features/itinerary/api/companions'
+import { attempt } from '@/shared/api/http'
 import {
   Search,
   Plus,
@@ -27,6 +29,16 @@ const route = useRoute(),
   router = useRouter(),
   auth = useAuth()
 const { items, selected, loading } = usePlaces()
+const people = ref<Member[]>([])
+onMounted(() => {
+  if (auth.user)
+    attempt(async () => {
+      people.value = (await board()).people
+    })
+})
+function editorName(alias: string) {
+  return people.value.find((m) => m.alias === alias)?.displayName || '旅伴'
+}
 const page = computed(() => Number(route.query.page || 1))
 const keyword = ref(String(route.query.keyword || ''))
 watch(
@@ -64,8 +76,8 @@ function reload() {
         :src="cover(banner!)"
         alt="景點封面"
       />
-      <RouterLink to="/" class="btn text-blue-700"><ChevronLeft/>每日行程</RouterLink>
-<h2>共用景點</h2>
+      <RouterLink to="/" class="btn text-blue-700"><ChevronLeft />每日行程</RouterLink>
+      <h2>共用景點</h2>
       <p>Travel Together</p>
       <nav class="border-y my-5 py-4">
         <button :class="{ active: !route.query.category }" @click="filter({ category: undefined })">
@@ -145,8 +157,8 @@ function reload() {
             <span
               v-if="auth.user && p.editor"
               class="desktop text-xs text-slate-600"
-              :title="'最後編輯者 ' + p.editor"
-              >編輯者<br />{{ p.editor }}</span
+              :title="'最後編輯者 ' + editorName(p.editor)"
+              >編輯者<br />{{ editorName(p.editor) }}</span
             ><ChevronRight v-if="!auth.user" class="desktop" />
           </RouterLink>
           <RouterLink
