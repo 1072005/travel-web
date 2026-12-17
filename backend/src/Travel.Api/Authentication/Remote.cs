@@ -29,18 +29,27 @@ public static class Remote
         }).AddValidation(o => { o.UseLocalServer(); o.AddAudiences(issuer + "/mcp"); o.EnableTokenEntryValidation(); o.UseAspNetCore(); });
         services.AddMcpServer().WithHttpTransport(o => o.SessionMode = HttpServerSessionMode.Stateless).WithTools<PlaceTools>();
     }
-    public static async Task RegisterAsync(IServiceProvider provider, IConfiguration config)
+    public static async Task RegisterAsync(IServiceProvider provider, IConfiguration config, string? secret = null)
     {
         using var scope = provider.CreateScope();
         var apps = scope.ServiceProvider.GetRequiredService<IOpenIddictApplicationManager>();
         var descriptor = new OpenIddictApplicationDescriptor
         {
             ClientId = config["ClientId"] ?? "travel-client",
-            ClientType = ClientTypes.Public,
+            ClientType = secret == null ? ClientTypes.Public : ClientTypes.Confidential,
+            ClientSecret = secret,
             ConsentType = ConsentTypes.Explicit,
             RedirectUris = { new Uri(config["Callback"] ?? throw new Exception("Callback required")) },
             Permissions = { Permissions.Prefixes.Resource + (config["Issuer"] ?? "https://localhost:7443").TrimEnd('/') + "/mcp", Permissions.Endpoints.Authorization, Permissions.Endpoints.Token, Permissions.GrantTypes.AuthorizationCode, Permissions.ResponseTypes.Code, Permissions.Prefixes.Scope + "places.read", Permissions.Prefixes.Scope + "places.write" }
         };
-        if (await apps.FindByClientIdAsync(descriptor.ClientId) is { } old) await apps.UpdateAsync(old, descriptor); else await apps.CreateAsync(descriptor);
+        if (secret != null && descriptor.RedirectUris.Any(uri => uri.Scheme != Uri.UriSchemeHttps))
+            throw new InvalidOperationException("Confidential clients require an HTTPS callback.");
+        if (await apps.FindByClientIdAsync(descriptor.ClientId) is { } old)
+        {
+            if (await apps.GetClientTypeAsync(old) != descriptor.ClientType)
+                throw new InvalidOperationException("Use a separate client ID for each client type.");
+            await apps.UpdateAsync(old, descriptor);
+        }
+        else await apps.CreateAsync(descriptor);
     }
 }

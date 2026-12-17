@@ -81,7 +81,14 @@ if (config["BootstrapPassword"] is string password && password.Length > 0)
 }
 if (args.Contains("--register-client"))
 {
-    await Remote.RegisterAsync(app.Services, config); return;
+    string? secret = null;
+    if (args.Contains("--secret-stdin"))
+    {
+        if (!Console.IsInputRedirected || Console.ReadLine() is not { Length: >= 32 } input || string.IsNullOrWhiteSpace(input))
+            throw new InvalidOperationException("Pipe a random client secret (at least 32 characters) via stdin.");
+        secret = input;
+    }
+    await Remote.RegisterAsync(app.Services, config, secret); return;
 }
 app.UseExceptionHandler(); app.Use(async (ctx, next) => { try { await next(); } catch (Fault f) { await Results.Problem(statusCode: f.Code, detail: f.Message).ExecuteAsync(ctx); } }); app.UseStatusCodePages();
 app.UseRateLimiter(); app.UseAuthentication(); app.UseAuthorization();

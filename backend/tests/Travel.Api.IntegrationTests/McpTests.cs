@@ -9,18 +9,22 @@ using Travel.Api.Authentication;
 using ModelContextProtocol.Client;
 public partial class ApiTests
 {
-    [Fact]
-    public async Task McpAsync()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task McpAsync(bool confidential)
     {
         using var admin = await Login();
         var (c, account) = await Member(admin);
         using var session = c;
         Assert.Equal(401, (int)(await c.GetAsync("/mcp")).StatusCode);
-        const string callback = "http://localhost:9888/callback";
-        await Remote.RegisterAsync(factory.Services, new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { { "Callback", callback }, { "ClientId", "test-client" } }).Build());
+        var callback = confidential ? "https://agent.meta.ai/api/hatch/oauth/callback" : "http://localhost:9888/callback";
+        var clientId = confidential ? "test-muse" : "test-client";
+        var secret = confidential ? WebEncoders.Base64UrlEncode(RandomNumberGenerator.GetBytes(32)) : null;
+        await Remote.RegisterAsync(factory.Services, new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { { "Callback", callback }, { "ClientId", clientId } }).Build(), secret);
         var verifier = WebEncoders.Base64UrlEncode(RandomNumberGenerator.GetBytes(48));
         var challenge = WebEncoders.Base64UrlEncode(SHA256.HashData(System.Text.Encoding.ASCII.GetBytes(verifier)));
-        var fields = new Dictionary<string, string> { { "client_id", "test-client" }, { "redirect_uri", callback }, { "resource", "https://localhost:7443/mcp" }, { "response_type", "code" }, { "scope", "places.read places.write" }, { "code_challenge", challenge }, { "code_challenge_method", "S256" } };
+        var fields = new Dictionary<string, string> { { "client_id", clientId }, { "redirect_uri", callback }, { "resource", "https://localhost:7443/mcp" }, { "response_type", "code" }, { "scope", "places.read places.write" }, { "code_challenge", challenge }, { "code_challenge_method", "S256" } };
         var html = await c.GetStringAsync(QueryHelpers.AddQueryString("/connect/authorize", fields!));
         Assert.Contains("允許", html);
         fields["decision"] = "yes";
@@ -28,7 +32,14 @@ public partial class ApiTests
         Assert.Equal(302, (int)consent.StatusCode);
         var code = QueryHelpers.ParseQuery(consent.Headers.Location!.Query)["code"].ToString();
         using var client = Client();
-        var token = await client.PostAsync("/connect/token", new FormUrlEncodedContent(new Dictionary<string, string> { { "client_id", "test-client" }, { "code", code }, { "redirect_uri", callback }, { "grant_type", "authorization_code" }, { "code_verifier", verifier } }));
+        var exchange = new Dictionary<string, string> { { "client_id", clientId }, { "code", code }, { "redirect_uri", callback }, { "grant_type", "authorization_code" }, { "code_verifier", verifier } };
+        if (secret != null)
+        {
+            var missing = await client.PostAsync("/connect/token", new FormUrlEncodedContent(exchange));
+            Assert.False(missing.IsSuccessStatusCode);
+            exchange["client_secret"] = secret;
+        }
+        var token = await client.PostAsync("/connect/token", new FormUrlEncodedContent(exchange));
         token.EnsureSuccessStatusCode();
         var access = (await token.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("access_token").GetString();
         client.DefaultRequestHeaders.Authorization = new("Bearer", access);
