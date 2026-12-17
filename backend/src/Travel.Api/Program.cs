@@ -112,6 +112,6 @@ app.MapControllers();
 app.MapGet("/health", async (TravelDbContext db) => await db.Database.CanConnectAsync() ? Results.Ok() : Results.StatusCode(503));
 app.MapMcp("/mcp");
 foreach (var path in new[] { "/.well-known/oauth-protected-resource", "/.well-known/oauth-protected-resource/mcp" })
-    app.MapGet(path, () => new { resource = issuer + "/mcp", authorization_servers = new[] { issuer }, scopes_supported = new[] { "places.read", "places.write" } });
+    app.MapGet(path, () => new { resource = issuer + "/mcp", authorization_servers = new[] { new Uri(issuer).AbsoluteUri }, scopes_supported = new[] { "places.read", "places.write" } });
 app.Run();
 public partial class Program { }
