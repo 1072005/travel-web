@@ -25,7 +25,13 @@ public partial class ApiTests
         var verifier = WebEncoders.Base64UrlEncode(RandomNumberGenerator.GetBytes(48));
         var challenge = WebEncoders.Base64UrlEncode(SHA256.HashData(System.Text.Encoding.ASCII.GetBytes(verifier)));
         var fields = new Dictionary<string, string> { { "client_id", clientId }, { "redirect_uri", callback }, { "resource", "https://localhost:7443/mcp" }, { "response_type", "code" }, { "scope", "places.read places.write" }, { "code_challenge", challenge }, { "code_challenge_method", "S256" } };
-        var html = await c.GetStringAsync(QueryHelpers.AddQueryString("/connect/authorize", fields!));
+        var consentPage = await c.GetAsync(QueryHelpers.AddQueryString("/connect/authorize", fields!));
+        var html = await consentPage.EnsureSuccessStatusCode().Content.ReadAsStringAsync();
+        Assert.Equal($"default-src 'none'; frame-ancestors 'none'; form-action 'self' {callback}",
+            consentPage.Headers.GetValues("Content-Security-Policy").Single());
+        var invalid = new Dictionary<string, string>(fields) { ["redirect_uri"] = "https://wrong.example/callback" };
+        var rejected = await c.GetAsync(QueryHelpers.AddQueryString("/connect/authorize", invalid!));
+        Assert.Equal(400, (int)rejected.StatusCode);
         Assert.Contains("允許", html);
         fields["decision"] = "yes";
         var consent = await c.PostAsync("/connect/authorize", new FormUrlEncodedContent(fields));

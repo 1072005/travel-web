@@ -25,7 +25,13 @@ public class OAuthController(IAccounts accounts) : Controller
         if (HttpMethods.IsGet(Request.Method))
         {
             var token = csrf.GetAndStoreTokens(HttpContext);
-            Response.Headers.ContentSecurityPolicy = "default-src 'none'; frame-ancestors 'none'; form-action 'self'";
+            // Browsers also apply form-action to the redirect after consent.
+            // OpenIddict has already checked this URI against the client's registered callbacks.
+            if (!Uri.TryCreate(req.RedirectUri, UriKind.Absolute, out var callback) ||
+                (callback.Scheme != Uri.UriSchemeHttps && !(callback.IsLoopback && callback.Scheme == Uri.UriSchemeHttp)) ||
+                callback.UserInfo.Length != 0) return BadRequest();
+            var target = callback.GetLeftPart(UriPartial.Path).Replace(";", "%3B").Replace(",", "%2C");
+            Response.Headers.ContentSecurityPolicy = $"default-src 'none'; frame-ancestors 'none'; form-action 'self' {target}";
             Response.Headers.CacheControl = "no-store";
             var fields = string.Concat(Request.Query.SelectMany(q => q.Value.Select(v => $"<input type=hidden name='{WebUtility.HtmlEncode(q.Key)}' value='{WebUtility.HtmlEncode(v)}'>")));
             return Content($"<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width'><title>漫遊授權</title><h1>授權 MCP 應用程式</h1><p>{WebUtility.HtmlEncode(actor.UserName)}，是否允許 {WebUtility.HtmlEncode(req.ClientId)} 使用以下權限？</p><p>{(req.HasScope("places.read") ? "讀取景點" : "")} {(req.HasScope("places.write") ? "新增、修改景點" : "")}</p><form method=post action=/connect/authorize>{fields}<input type=hidden name={token.FormFieldName} value='{token.RequestToken}'><button name=decision value=yes>允許</button> <button name=decision value=no>拒絕</button></form>", "text/html; charset=utf-8");
