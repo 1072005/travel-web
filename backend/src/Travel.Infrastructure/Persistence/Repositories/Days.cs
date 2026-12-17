@@ -17,8 +17,19 @@ public class Days(TravelDbContext db) : IDays
             if (ids.Length > 0 && await db.Places.CountAsync(p => p.DeletedAt == null && ids.Contains(p.Id), ct) != ids.Length) throw new Fault(400, "景點已不存在");
             if (create) db.Add(day);
             day.Title = input.Title; day.UpdatedAt = DateTimeOffset.UtcNow;
-            db.RemoveRange(day.Items.ToArray());
-            day.Items = input.Items.Select((i, n) => new ItineraryItem { PlaceId = i.PlaceId, StartTime = i.StartTime, EndTime = i.EndTime, SortOrder = n, Note = i.Note }).ToList();
+            var previous = day.Items.OrderBy(i => i.SortOrder).ToList();
+            db.RemoveRange(previous);
+            day.Items = input.Items.Select((i, n) =>
+            {
+                // Preserve authorship when another stop changes or shifts this one.
+                var same = previous.FindIndex(p => p.PlaceId == i.PlaceId && p.StartTime == i.StartTime && p.EndTime == i.EndTime && p.Note == i.Note);
+                var prior = same < 0 ? null : previous[same];
+                if (same >= 0) previous.RemoveAt(same);
+                return new ItineraryItem {
+                    PlaceId = i.PlaceId, StartTime = i.StartTime, EndTime = i.EndTime, SortOrder = n, Note = i.Note,
+                    EditorId = prior == null ? actor : prior.EditorId, EditedAt = prior == null ? day.UpdatedAt : prior.EditedAt
+                };
+            }).ToList();
         }
         db.AuditLogs.Add(new(Guid.NewGuid(), actor, "Web", input == null ? "remove-day" : "save-day", "Day", day.Id, before, JsonSerializer.Serialize(input), DateTimeOffset.UtcNow));
         try { await db.SaveChangesAsync(ct); }

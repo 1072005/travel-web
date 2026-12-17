@@ -4,10 +4,6 @@ import { useRoute, useRouter } from 'vue-router'
 import {
   Calendar,
   Users,
-  Search,
-  TrainFront,
-  BedDouble,
-  Wallet,
   Plus,
   Pencil,
   Ellipsis,
@@ -20,7 +16,7 @@ import {
 } from '@lucide/vue'
 import { useAuth } from '@/features/auth/stores/authStore'
 import { attempt, message } from '@/shared/api/http'
-import { loadDays, saveDay, move, time, photo, type Day, dateLabel, navigation } from '../api/days'
+import { loadDays, saveDay, move, time, photo, type Day, dateLabel } from '../api/days'
 import PeoplePanel from '../components/PeoplePanel.vue'
 import PortraitBadge from '../components/PortraitBadge.vue'
 import { board, rename, type Board } from '../api/companions'
@@ -50,22 +46,9 @@ const banner = computed(
 const modal = ref<{ day: Day; index?: number; add?: string }>()
 const tools = ref<HTMLDialogElement>(),
   tool = ref('')
-const last = computed(() =>
-  days.value
-    .map((d) => d.updatedAt)
-    .sort()
-    .at(-1),
-)
-const budget = computed(() => {
-  const totals: Record<string, number> = {}
-  for (const {
-    place: { data: d },
-  } of all.value)
-    if (d.currency && d.estimatedCost != null)
-      totals[d.currency] = (totals[d.currency] || 0) + d.estimatedCost
-  return totals
-})
-const info = ref<Board>({ title: null, version: '', people: [] })
+const last = computed(() => info.value.lastEdit)
+const info = ref<Board>({ title: null, version: '', people: [], editors: [], lastEdit: null })
+const editors = computed(() => info.value.editors.flatMap((alias) => byEditor(alias) ?? []))
 const newTitle = ref('')
 function byEditor(alias?: string | null) {
   return info.value.people.find((m) => m.alias === alias)
@@ -108,7 +91,8 @@ async function selectDay(day: Day) {
 }
 async function load(date?: string, i = 0) {
   await attempt(async () => {
-    const result = await loadDays()
+    const [result, members] = await Promise.all([loadDays(), board()])
+    info.value = members
     days.value = result.days
     title.value = info.value.title || result.title
     googleKey.value = result.googleKey
@@ -142,9 +126,6 @@ watch(
   () => (active.value = 0),
 )
 onMounted(async () => {
-  await attempt(async () => {
-    info.value = await board()
-  })
   await load()
   if (route.query.intent && auth.user && current.value) {
     const intent = String(route.query.intent)
@@ -186,9 +167,14 @@ onMounted(async () => {
           })
         }}</span
       >
-      <button class="desktop stack" aria-label="查看旅伴" @click="open('旅伴管理')">
-        <PortraitBadge v-for="m in info.people.slice(0, 3)" :key="m.alias" :member="m" />
-        <span v-if="info.people.length > 3" class="portrait">+{{ info.people.length - 3 }}</span>
+      <button
+        v-if="editors.length"
+        class="desktop stack"
+        aria-label="查看編輯者"
+        @click="open('編輯者')"
+      >
+        <PortraitBadge v-for="m in editors.slice(0, 3)" :key="m.alias" :member="m" />
+        <span v-if="editors.length > 3" class="portrait">+{{ editors.length - 3 }}</span>
       </button>
       <button class="desktop border-l" @click="open('邀請旅伴')"><UserPlus />邀請</button></Teleport
     >
@@ -229,13 +215,6 @@ onMounted(async () => {
         >
           <b>第 {{ n + 1 }} 天</b><span>{{ dateLabel(d.localDate) }}</span>
         </button>
-      </nav>
-      <h3 class="border-t pt-4 mt-4">旅遊工具</h3>
-      <nav>
-        <RouterLink to="/places"><Search />景點搜尋</RouterLink
-        ><button @click="open('交通查詢')"><TrainFront />交通查詢</button>
-        <RouterLink to="/places?category=住宿"><BedDouble />住宿資訊</RouterLink
-        ><button @click="open('預算紀錄')"><Wallet />預算紀錄</button>
       </nav>
     </aside>
     <section class="listing">
@@ -381,37 +360,15 @@ onMounted(async () => {
           {{ day.localDate }} {{ day.title }} · {{ day.items.length }} 站
         </button></template
       >
-      <template v-if="tool === '交通查詢' && current"
-        ><a
-          v-for="(s, i) in current.items.slice(1)"
-          :key="i"
-          class="btn"
-          :href="navigation(current.items.slice(i, i + 2))"
-          target="_blank"
-          rel="noopener"
-          >{{ current.items[i].place.data.name }} → {{ s.place.data.name }}</a
-        >
-        <p v-if="current.items.length < 2">請先安排至少兩站。</p></template
-      >
-      <template v-if="tool === '預算紀錄'"
-        ><h3>全程預估</h3>
-        <p v-for="(sum, c) in budget" :key="c">{{ c }} {{ sum.toLocaleString() }}</p>
-        <RouterLink
-          v-for="s in all"
-          :key="s.place.id + s.startTime"
-          class="flex py-2 justify-between"
-          :to="'/places/' + s.place.id + (auth.user ? '/edit' : '')"
-          >{{ s.place.data.name }}
-          <span
-            >{{ s.place.data.currency }} {{ s.place.data.estimatedCost ?? '未填' }}</span
-          ></RouterLink
-        ></template
-      >
       <form v-if="tool === '旅程名稱'" class="grid gap-3" @submit.prevent="changeTitle">
         <label>旅程標題<input v-model.trim="newTitle" maxlength="100" required /></label
         ><button class="primary">儲存名稱</button>
         <p>{{ message }}</p>
       </form>
+      <div v-if="tool === '編輯者'" class="flex gap-2">
+        <PortraitBadge v-for="person in editors" :key="person.alias" :member="person" />
+        {{ editors.length }} 位編輯者
+      </div>
       <PeoplePanel v-if="tool.includes('旅伴')" :key="tool" :people="info.people" />
     </dialog>
   </main>

@@ -12,6 +12,8 @@ public class ItineraryDay
 public class ItineraryItem
 {
     public Guid Id { get; set; }
+    public Guid? EditorId { get; set; }
+    public DateTimeOffset? EditedAt { get; set; }
     public Guid DayId { get; set; }
     public Guid PlaceId { get; set; }
     public Place Place { get; set; } = null!;
