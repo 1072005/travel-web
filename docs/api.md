@@ -7,7 +7,7 @@
 |GET itinerary|日期、標題、版本、每日有序 items、站點內容與瀏覽器地圖配置|
 |PUT itinerary/{yyyy-MM-dd}|title、items，每站帶 placeId、startTime、endTime（HH:mm:ss）、note。新日期免版本，既有日期需 If-Match|
 |DELETE itinerary/{yyyy-MM-dd}|帶當日版本，只移除當日安排|
-|GET companions|旅伴公開別名、頭像狀態與共用標題版本|
+|GET companions|旅伴公開別名、頭像狀態、共用標題版本、實際編輯者 editors 與最後儲存時間 lastEdit（初始為 null）|
 |PUT companions/title|title，已有版本帶 If-Match|
 |POST companions/invite、companions/join|管理員傳 userName 取得一次性 id 及 token，加入時傳 id、token、password|
 |POST companions/{id}/avatar、GET companions/avatar/{alias}|上傳本人頭像或管理員設定頭像、依瀏覽權限讀取|

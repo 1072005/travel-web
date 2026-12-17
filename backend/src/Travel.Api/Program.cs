@@ -40,7 +40,7 @@ services.AddRateLimiter(o =>
 services.AddScoped<IDays, Days>();
 services.AddScoped<ItineraryService>();
 services.AddScoped<IPlaces, Places>(); services.AddScoped<PlaceService>(); services.AddScoped<PlaceValidator>();
-services.AddSingleton(new Access(config.GetValue<bool>("Private")));
+services.AddSingleton(new Access(config.GetValue<bool>("Private"), config.GetValue<DateTimeOffset>("DemoDataThrough")));
 var root = config["Images"] ?? Path.Combine(builder.Environment.ContentRootPath, "uploads");
 services.AddSingleton<IImageStorage>(new Travel.Infrastructure.Storage.LocalImageStorage(root));
 services.AddScoped<PlaceImageService>();

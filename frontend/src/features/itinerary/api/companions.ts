@@ -1,6 +1,12 @@
 import { http } from '@/shared/api/http'
 export type Member = { alias: string; photo: boolean }
-export type Board = { title: string | null; version: string; people: Member[] }
+export type Board = {
+  title: string | null
+  version: string
+  people: Member[]
+  editors: string[]
+  lastEdit: string | null
+}
 export const board = async () => (await http.get<Board>('companions')).data
 export async function invite(userName: string) {
   const { data } = await http.post<{ id: string; token: string }>('companions/invite', { userName })

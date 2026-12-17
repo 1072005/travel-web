@@ -4,13 +4,20 @@ using System.Security.Claims;
 using Travel.Application;
 namespace Travel.Infrastructure.Identity;
 
-public class Accounts(UserManager<ApplicationUser> users, SignInManager<ApplicationUser> sign, Travel.Infrastructure.Persistence.TravelDbContext db) : IAccounts
+public class Accounts(UserManager<ApplicationUser> users, SignInManager<ApplicationUser> sign, Travel.Infrastructure.Persistence.TravelDbContext db, Access access) : IAccounts
 {
     public async Task<Board> BoardAsync()
     {
         var board = await db.Set<BoardSettings>().AsNoTracking().FirstOrDefaultAsync();
-        var members = await users.Users.AsNoTracking().Where(u => u.IsActive && u.PasswordHash != null).OrderByDescending(u => u.IsAdmin).ThenBy(u => u.UserName).Select(u => new { u.Id, u.AvatarKey }).ToArrayAsync();
-        return new(board?.Title, board == null ? "" : Convert.ToBase64String(board.Version), members.Select(m => new Member(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(m.Id.ToByteArray()))[..12], m.AvatarKey != null, m.AvatarKey)).ToArray());
+        var members = await users.Users.AsNoTracking().Where(u => u.IsActive && u.PasswordHash != null).OrderByDescending(u => u.IsAdmin).ThenBy(u => u.UserName).Select(u => new { u.Id, u.AvatarKey, u.IsAdmin }).ToArrayAsync();
+        var edits = await db.AuditLogs.Where(a => a.CreatedAt > access.DemoDataThrough)
+            .GroupBy(a => a.ActorId).Select(g => new { Id = g.Key, Last = g.Max(a => a.CreatedAt) })
+            .OrderByDescending(e => e.Last).ToArrayAsync();
+        static string Alias(Guid id) => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(id.ToByteArray()))[..12];
+        var contributors = edits.Select(e => e.Id).ToHashSet();
+        var active = members.Select(m => m.Id).ToHashSet();
+        return new(board?.Title, board == null ? "" : Convert.ToBase64String(board.Version), members.Where(m => !m.IsAdmin || contributors.Contains(m.Id) || m.AvatarKey != null).Select(m => new Member(Alias(m.Id), m.AvatarKey != null, m.AvatarKey)).ToArray(),
+            edits.Where(e => active.Contains(e.Id)).Select(e => Alias(e.Id)).ToArray(), edits.FirstOrDefault()?.Last);
     }
     public async Task RenameAsync(Guid actor, string title, string version)
     {

@@ -14,6 +14,26 @@ public partial class ApiTests
         (await guest.PostAsJsonAsync("companions/join", creds)).EnsureSuccessStatusCode();
         Assert.Equal(400, (int)(await guest.PostAsJsonAsync("companions/join", creds)).StatusCode);
         using var member = await Login(name);
+        var alias = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(creds.id.ToByteArray()))[..12];
+        async Task<string[]> Editors() => (await guest.GetFromJsonAsync<JsonElement>("companions"))
+            .GetProperty("editors").Deserialize<string[]>()!;
+        Assert.DoesNotContain(alias, await Editors());
+        var a = await Create(admin);
+        var b = await Create(admin);
+        var date = new DateOnly(2400, 1, 1).AddDays(Random.Shared.Next(90000));
+        var url = $"itinerary/{date:yyyy-MM-dd}";
+        async Task<Travel.Application.DayView> Read() => (await guest.GetFromJsonAsync<JsonElement>("itinerary"))
+            .GetProperty("days").Deserialize<Travel.Application.DayView[]>(JsonSerializerOptions.Web)!.Single(d => d.LocalDate == date);
+        var data = new Travel.Application.DayInput("Test", [new(a.Id, new(9, 0), new(10, 0), ""), new(b.Id, new(11, 0), new(12, 0), "")]);
+        (await admin.PutAsJsonAsync(url, data)).EnsureSuccessStatusCode();
+        var original = await Read();
+        member.DefaultRequestHeaders.IfMatch.ParseAdd("\"" + original.Version + "\"");
+        data.Items[0] = data.Items[0] with { Note = "Changed" };
+        (await member.PutAsJsonAsync(url, data)).EnsureSuccessStatusCode();
+        var edited = await Read();
+        Assert.Equal(alias, edited.Items[0].Place.Editor);
+        Assert.Equal(original.Items[1].Place.Editor, edited.Items[1].Place.Editor);
+        Assert.Contains(alias, await Editors());
         Assert.Equal(403, (int)(await member.PostAsJsonAsync("companions/invite", new { userName = name })).StatusCode);
     }
 }

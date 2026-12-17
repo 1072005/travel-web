@@ -95,6 +95,8 @@ backend/src/Travel.Infrastructure/Persistence/Migrations/20261216170154_DailyRou
 backend/src/Travel.Infrastructure/Persistence/Migrations/20261216170154_DailyRoute.Designer.cs
 backend/src/Travel.Infrastructure/Persistence/Migrations/20261216171306_Companions.cs
 backend/src/Travel.Infrastructure/Persistence/Migrations/20261216171306_Companions.Designer.cs
+backend/src/Travel.Infrastructure/Persistence/Migrations/20261217132713_StopEditor.cs
+backend/src/Travel.Infrastructure/Persistence/Migrations/20261217132713_StopEditor.Designer.cs
 backend/src/Travel.Infrastructure/Persistence/Migrations/TravelDbContextModelSnapshot.cs
 backend/src/Travel.Infrastructure/Persistence/Repositories/Days.cs
 backend/src/Travel.Infrastructure/Persistence/Repositories/Places.cs
@@ -174,7 +176,6 @@ frontend/tests/inspector.mjs
 frontend/tests/load.mjs
 frontend/tests/seed.mjs
 frontend/tests/seedDays.mjs
-frontend/tests/seedPortraits.mjs
 frontend/tests/unit/schema.test.ts
 frontend/tsconfig.json
 frontend/vite.config.ts

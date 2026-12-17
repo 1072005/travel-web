@@ -4,7 +4,7 @@ namespace Travel.Application;
 public record Actor(Guid Id, string UserName, bool IsAdmin, bool IsActive, bool MustChangePassword);
 public class Fault(int code, string message) : Exception(message) { public int Code => code; }
 public record Member(string Alias, bool Photo, [property: System.Text.Json.Serialization.JsonIgnore] string? Key);
-public record Board(string? Title, string Version, Member[] People);
+public record Board(string? Title, string Version, Member[] People, string[] Editors, DateTimeOffset? LastEdit);
 public interface IAccounts
 {
     Task<Board> BoardAsync();

@@ -18,6 +18,7 @@ services:
       ConnectionStrings__Travel: "Server=sqlserver;Database=Travel;User Id=sa;Password=${SQL_PASSWORD:?required};TrustServerCertificate=True"
       Issuer: ${ISSUER:?required}
       GoogleMapsBrowserKey: ${GOOGLE_MAPS_BROWSER_KEY:-}
+      DemoDataThrough: ${DEMO_DATA_THROUGH:-0001-01-01T00:00:00Z}
       ItineraryTitle: ${ITINERARY_TITLE:-共用行程}
       Private: ${PRIVATE:-false}
       ClientId: ${CLIENT_ID:-travel-client}

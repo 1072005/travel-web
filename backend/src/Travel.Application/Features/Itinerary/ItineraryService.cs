@@ -18,7 +18,7 @@ public class ItineraryService(IDays days, IAccounts accounts, PlaceService place
     {
         await places.ReadAsync(user);
         return (await days.LoadAsync(null, ct)).Select(d => new DayView(d.LocalDate, d.Title, Convert.ToBase64String(d.RowVersion), d.UpdatedAt,
-        d.Items.Where(i => i.Place.DeletedAt == null).OrderBy(i => i.SortOrder).Select(i => new StopView(PlaceService.Visible(i.Place, user), i.StartTime, i.EndTime, i.Note)).ToArray())).ToArray();
+        d.Items.Where(i => i.Place.DeletedAt == null).OrderBy(i => i.SortOrder).Select(i => new StopView(places.Visible(i.Place, i.EditorId, i.EditedAt), i.StartTime, i.EndTime, i.Note)).ToArray())).ToArray();
     }
     public async Task WriteAsync(ClaimsPrincipal user, DateOnly date, string version, DayInput? body, CancellationToken ct)
     {
