@@ -3,6 +3,32 @@ using System.Net.Http.Json;
 using SkiaSharp;
 public partial class ApiTests
 {
+    private sealed class ImageResponse(HttpResponseMessage response) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) =>
+            Task.FromResult(response);
+    }
+
+    [Fact]
+    public async Task CommonsDownloadAsync()
+    {
+        var url = new Uri("https://upload.wikimedia.org/wikipedia/commons/a/a9/Example.jpg");
+        async Task<byte[]> Read(HttpResponseMessage response)
+        {
+            using var client = new HttpClient(new ImageResponse(response));
+            return await new Travel.Infrastructure.Storage.CommonsImages(client).DownloadAsync(url, default);
+        }
+        using var bitmap = new SKBitmap(24, 24);
+        using var png = bitmap.Encode(SKEncodedImageFormat.Png, 90);
+        Assert.Equal(png.ToArray(), await Read(new() { Content = new ByteArrayContent(png.ToArray()) }));
+        var redirect = await Assert.ThrowsAsync<Travel.Application.Fault>(() => Read(new(System.Net.HttpStatusCode.Redirect)));
+        Assert.Equal(422, redirect.Code);
+        var large = new ByteArrayContent([]);
+        large.Headers.ContentLength = 10485761;
+        var limit = await Assert.ThrowsAsync<Travel.Application.Fault>(() => Read(new() { Content = large }));
+        Assert.Equal(413, limit.Code);
+    }
+
     [Fact]
     public async Task ImagesAsync()
     {

@@ -20,12 +20,12 @@ public class Places(TravelDbContext db, Access access) : IPlaces
         try
         {
             if (create) db.Places.Add(place);
-            else foreach (var image in place.Images.Where(i => db.Entry(i).State == EntityState.Detached).ToArray()) db.PlaceImages.Add(image);
             await db.SaveChangesAsync(ct); after(); await db.SaveChangesAsync(ct); await tx.CommitAsync(ct);
         }
         catch (DbUpdateConcurrencyException) { throw new Fault(412, "景點已變更"); }
         catch (DbUpdateException e) when (e.InnerException is Microsoft.Data.SqlClient.SqlException { Number: 2601 or 2627 }) { throw new Fault(409, "請求已處理，請以原請求重試"); }
     }
+    public void AddImage(PlaceImage image) => db.PlaceImages.Add(image);
     public void Log(AuditLog log) => db.AuditLogs.Add(log);
     public Task<AuditLog[]> HistoryAsync(int page, CancellationToken ct) => db.AuditLogs.AsNoTracking().Where(a => a.CreatedAt > access.DemoDataThrough).OrderByDescending(a => a.CreatedAt).Skip((page - 1) * 20).Take(20).ToArrayAsync(ct);
     public Task<McpRequest?> ReplayAsync(Guid actor, string requestId, CancellationToken ct) => db.McpRequests.AsNoTracking().SingleOrDefaultAsync(m => m.ActorId == actor && m.RequestId == requestId, ct);

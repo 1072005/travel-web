@@ -3,7 +3,7 @@ using System.Security.Claims;
 namespace Travel.Application;
 
 public record ImageChange(string? AltText, bool? IsCover, int? SortOrder);
-public class PlaceImageService(IAccounts accounts, PlaceService places, IImageStorage files)
+public class PlaceImageService(IAccounts accounts, PlaceService places, IImageStorage files, IPlaces store)
 {
     static PlaceImage Lookup(Place p, Guid id) => p.Images.SingleOrDefault(i => i.Id == id) ?? throw new Fault(404, "找不到圖片");
     public async Task<Stream> OpenAsync(ClaimsPrincipal user, Guid id, Guid image, CancellationToken ct)
@@ -11,7 +11,7 @@ public class PlaceImageService(IAccounts accounts, PlaceService places, IImageSt
         await places.ReadAsync(user);
         return files.Open(Lookup(await places.FindAsync(id, false, ct), image).StorageKey);
     }
-    public async Task<PlaceView> UploadAsync(ClaimsPrincipal user, Guid id, string version, Stream input, long size, string? alt, CancellationToken ct)
+    public async Task<PlaceView> UploadAsync(ClaimsPrincipal user, Guid id, string version, Stream input, long size, string? alt, CancellationToken ct, bool makeCover = false)
     {
         await accounts.RequireAsync(user);
         if (size > 10485760) throw new Fault(413, "檔案超過 10 MB");
@@ -22,8 +22,11 @@ public class PlaceImageService(IAccounts accounts, PlaceService places, IImageSt
             return await places.WriteAsync(user, id, version, null, "upload", ct, image: (p, actor) =>
             {
                 if (p.Images.Count >= 10) throw new Fault(409, "每個景點最多 10 張");
-                p.Images.Add(new PlaceImage { Id = Guid.NewGuid(), PlaceId = id, StorageKey = key, SizeBytes = length, UploadedBy = actor, AltText = alt ?? "", SortOrder = p.Images.Count });
-                p.NormalizeImages();
+                var imageId = Guid.NewGuid();
+                var photo = new PlaceImage { Id = imageId, PlaceId = id, StorageKey = key, SizeBytes = length, UploadedBy = actor, AltText = alt ?? "", SortOrder = p.Images.Count };
+                p.Images.Add(photo);
+                store.AddImage(photo);
+                p.NormalizeImages(makeCover ? imageId : null);
             });
         }
         catch { files.Remove(key); throw; }

@@ -70,7 +70,7 @@ public partial class ApiTests
         var access = (await token.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("access_token").GetString();
         client.DefaultRequestHeaders.Authorization = new("Bearer", access);
         await using var mcp = await McpClient.CreateAsync(new HttpClientTransport(new() { Endpoint = new Uri("https://localhost/mcp"), TransportMode = HttpTransportMode.StreamableHttp }, client));
-        Assert.Equal(7, (await mcp.ListToolsAsync()).Count);
+        Assert.Equal(9, (await mcp.ListToolsAsync()).Count);
         var key = Guid.NewGuid().ToString();
         async Task<JsonElement> Call(string name, Dictionary<string, object?> args)
         {
@@ -124,6 +124,43 @@ public partial class ApiTests
             Assert.Equal("搭車", entries[0].GetProperty("note").GetString());
             Assert.Equal(p.GetProperty("data").GetProperty("description").GetRawText(), entries[1].GetProperty("place").GetProperty("data").GetProperty("description").GetRawText());
         }
+        var place = await Body(await c.GetAsync("places/" + id));
+        var upload = new Dictionary<string, object?> {
+            ["place_id"] = id, ["expected_version"] = place.Version, ["request_id"] = Guid.NewGuid().ToString(),
+            ["commons_url"] = "https://example.org/wikipedia/commons/photo.jpg"
+        };
+        Assert.Equal(400, (await Call("upload_place_image", upload)).GetProperty("code").GetInt32());
+        upload.Remove("commons_url");
+        upload["image_base64"] = "aGVsbG8=";
+        Assert.Equal(415, (await Call("upload_place_image", upload)).GetProperty("code").GetInt32());
+        using var bitmap = new SkiaSharp.SKBitmap(24, 24);
+        using var png = bitmap.Encode(SkiaSharp.SKEncodedImageFormat.Png, 90);
+        upload["image_base64"] = "data:image/png;base64," + Convert.ToBase64String(png.ToArray());
+        upload["alt_text"] = "入口";
+        var uploaded = await Call("upload_place_image", upload);
+        Assert.Equal(200, uploaded.GetProperty("code").GetInt32());
+        var photo = uploaded.GetProperty("places")[0];
+        var firstPhoto = photo.GetProperty("images")[0];
+        Assert.True(firstPhoto.GetProperty("isCover").GetBoolean());
+        Assert.Equal("入口", firstPhoto.GetProperty("altText").GetString());
+        Assert.Equal(1, (await Call("upload_place_image", upload)).GetProperty("places")[0].GetProperty("images").GetArrayLength());
+        upload["make_cover"] = true;
+        Assert.Equal(409, (await Call("upload_place_image", upload)).GetProperty("code").GetInt32());
+        upload["request_id"] = Guid.NewGuid().ToString();
+        Assert.Equal(412, (await Call("upload_place_image", upload)).GetProperty("code").GetInt32());
+        upload["expected_version"] = photo.GetProperty("version").GetString();
+        var result2 = await Call("upload_place_image", upload);
+        Assert.True(result2.GetProperty("code").GetInt32() == 200, result2.ToString());
+        var more = result2.GetProperty("places")[0];
+        Assert.True(more.GetProperty("images").GetArrayLength() == 2, more.ToString());
+        Assert.True(more.GetProperty("images")[1].GetProperty("isCover").GetBoolean());
+        var imageId = firstPhoto.GetProperty("id").GetString();
+        var cover = await Call("set_place_cover", new() {
+            ["place_id"] = id, ["expected_version"] = more.GetProperty("version").GetString(), ["image_id"] = imageId
+        });
+        Assert.Equal(200, cover.GetProperty("code").GetInt32());
+        Assert.Equal(imageId, (await Body(await c.GetAsync("places/" + id))).Images.Single(i => i.IsCover).Id.ToString());
+        Assert.Equal("image/webp", (await c.GetAsync($"places/{id}/images/{imageId}")).Content.Headers.ContentType?.MediaType);
         var logs = await admin.GetFromJsonAsync<JsonElement>("admin/audit-logs");
         if (confidential) Assert.Contains(logs.EnumerateArray(), l => l.GetProperty("source").GetString() == "MCP" && l.GetProperty("action").GetString() == "save-day");
         Assert.Contains(logs.EnumerateArray(), l => l.GetProperty("source").GetString() == "MCP" && l.GetProperty("actorId").GetGuid() == account && l.GetProperty("entityId").GetString() == id);

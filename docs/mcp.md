@@ -4,7 +4,7 @@
 
 1. 設定 ISSUER 為站台來源、CLIENT_ID 為唯一的公開用戶端識別、CALLBACK 為應用程式的確切 redirect URI。執行 `docker compose run --rm api --register-client`。同一 Client ID 會更新權限與回呼。每個應用程式各自註冊。沒有自動動態註冊。
 2. 用戶端設定 ISSUER 後接 /mcp，從 401 WWW-Authenticate 讀取 /.well-known/oauth-protected-resource/mcp 與 /.well-known/oauth-authorization-server。以授權碼流程請求 /connect/authorize，指定 PKCE S256、state、resource 為完整 MCP URI、查詢使用 places.read，編輯景點加上 places.write，編排行程加上 itinerary.write。使用者登入並確認同意。用戶端驗證 state，以 code、client_id、redirect_uri、code_verifier POST /connect/token。到期後重新授權。
-3. SDK 驗證 issuer、audience、有效期與 token 記錄。每次呼叫複查帳號。讀與寫分別檢查 scope。沒有刪除、下載 URL、上傳圖片或帳號管理工具。
+3. SDK 驗證 issuer、audience、有效期與 token 記錄。每次呼叫複查帳號。讀與寫分別檢查 scope。相簿寫入需要 places.write。沒有刪除、任意網址下載或帳號管理工具。
 
 |工具|參數|
 |---|---|
@@ -12,8 +12,18 @@
 |get_place|place_id|
 |create_place|request_id、name、category、可選 fields 物件，採 REST 欄位|
 |update_place|place_id、expected_version、changes 物件，只傳指定欄位|
+|upload_place_image|place_id、expected_version、request_id、image_base64 或 commons_url，可選 alt_text、make_cover|
+|set_place_cover|place_id、expected_version、image_id|
 
 structuredContent 包含 code、places 與 error。使用者查到重名時需確認 ID。建立重試請沿用相同 request_id 和相同欄位順序與內容，舊版修改回傳 412。示例 `{"request_id":"demo-001","name":"大阪城","category":"景點","fields":{"durationMinutes":90}}`。
+
+## 景點相簿
+
+使用 list_itinerary 確認站點及 placeId，再以 get_place 取得景點的 version。上傳時勿使用每日行程版本。每張圖片用獨立 request_id，重試沿用原值。請使用獲授權的圖片並遵守來源標示要求。相簿由同一景點的所有站點共用。
+
+- image_base64 支援原始 Base64 或圖片 data URI。用戶端必須能讀取附件內容，網站無法使用手機本機路徑。
+- commons_url 僅支援 https://upload.wikimedia.org/wikipedia/commons/ 下 JPEG、PNG 或 WebP 圖片直連，不接受網頁、轉址或其他網域。
+- 每張上限 10 MiB、兩千萬像素，每個景點最多 10 張，儲存為 WebP。第一張自動成為封面。可指定 make_cover 或用 set_place_cover 選取既有照片。每次成功後使用回傳的新版本。
 
 ## 每日行程
 

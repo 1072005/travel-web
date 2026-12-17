@@ -8,6 +8,7 @@ flowchart LR
   Client --> Nginx --> PlaceTools
   Controllers --> Application
   Nginx --> ItineraryTools --> ItineraryService
+  PlaceTools --> McpImageService --> PlaceImageService
   PlaceTools --> Application
   Infrastructure --> Application --> Domain
   Infrastructure --> SQLServer
@@ -70,6 +71,7 @@ backend/src/Travel.Api/packages.lock.json
 backend/src/Travel.Api/Program.cs
 backend/src/Travel.Api/Travel.Api.csproj
 backend/src/Travel.Application/Features/Auth/IAccounts.cs
+backend/src/Travel.Application/Features/Images/McpImageService.cs
 backend/src/Travel.Application/Features/Images/PlaceImageService.cs
 backend/src/Travel.Application/Features/Itinerary/ItineraryService.cs
 backend/src/Travel.Application/Features/Places/PlaceInput.cs
@@ -103,6 +105,7 @@ backend/src/Travel.Infrastructure/Persistence/Migrations/TravelDbContextModelSna
 backend/src/Travel.Infrastructure/Persistence/Repositories/Days.cs
 backend/src/Travel.Infrastructure/Persistence/Repositories/Places.cs
 backend/src/Travel.Infrastructure/Persistence/TravelDbContext.cs
+backend/src/Travel.Infrastructure/Storage/CommonsImages.cs
 backend/src/Travel.Infrastructure/Storage/LocalImageStorage.cs
 backend/src/Travel.Infrastructure/Travel.Infrastructure.csproj
 backend/tests/Travel.Api.IntegrationTests/ApiTests.cs
