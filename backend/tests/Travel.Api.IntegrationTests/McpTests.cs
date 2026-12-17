@@ -35,8 +35,19 @@ public partial class ApiTests
         Assert.Contains("允許", html);
         fields["decision"] = "yes";
         var consent = await c.PostAsync("/connect/authorize", new FormUrlEncodedContent(fields));
-        Assert.Equal(302, (int)consent.StatusCode);
-        var code = QueryHelpers.ParseQuery(consent.Headers.Location!.Query)["code"].ToString();
+        Assert.Equal(confidential ? 200 : 302, (int)consent.StatusCode);
+        Uri destination;
+        if (confidential)
+        {
+            var page = await consent.Content.ReadAsStringAsync();
+            Assert.Contains("http-equiv=refresh", page);
+            Assert.Null(consent.Headers.Location);
+            Assert.True(consent.Headers.CacheControl?.NoStore);
+            destination = new Uri(System.Net.WebUtility.HtmlDecode(Regex.Match(page, "href='([^']+)'").Groups[1].Value));
+            Assert.Equal(callback, destination.GetLeftPart(UriPartial.Path));
+        }
+        else destination = consent.Headers.Location!;
+        var code = QueryHelpers.ParseQuery(destination.Query)["code"].ToString();
         using var client = Client();
         var exchange = new Dictionary<string, string> { { "client_id", clientId }, { "code", code }, { "redirect_uri", callback }, { "grant_type", "authorization_code" }, { "code_verifier", verifier } };
         if (secret != null)

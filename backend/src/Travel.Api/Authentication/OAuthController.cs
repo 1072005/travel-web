@@ -36,11 +36,31 @@ public class OAuthController(IAccounts accounts) : Controller
             var fields = string.Concat(Request.Query.SelectMany(q => q.Value.Select(v => $"<input type=hidden name='{WebUtility.HtmlEncode(q.Key)}' value='{WebUtility.HtmlEncode(v)}'>")));
             return Content($"<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width'><title>漫遊授權</title><h1>授權 MCP 應用程式</h1><p>{WebUtility.HtmlEncode(actor.UserName)}，是否允許 {WebUtility.HtmlEncode(req.ClientId)} 使用以下權限？</p><p>{(req.HasScope("places.read") ? "讀取景點" : "")} {(req.HasScope("places.write") ? "新增、修改景點" : "")}</p><form method=post action=/connect/authorize>{fields}<input type=hidden name={token.FormFieldName} value='{token.RequestToken}'><button name=decision value=yes>允許</button> <button name=decision value=no>拒絕</button></form>", "text/html; charset=utf-8");
         }
-        if (Request.Form["decision"] != "yes") return Forbid(Scheme);
+        if (Request.Form["decision"] != "yes") return await FinishAsync(Forbid(Scheme), req.RedirectUri);
         var identity = new ClaimsIdentity(Scheme);
         identity.SetClaim(Claims.Subject, actor.Id.ToString());
         identity.SetScopes(req.GetScopes()); identity.SetResources(resource);
-        return SignIn(new ClaimsPrincipal(identity), Scheme);
+        return await FinishAsync(SignIn(new ClaimsPrincipal(identity), Scheme), req.RedirectUri);
+    }
+
+    // Muse continues through several sign-in domains. End the form submission
+    // here so the original form-action policy does not block those navigations.
+    private async Task<IActionResult> FinishAsync(IActionResult result, string? redirectUri)
+    {
+        const string muse = "https://agent.meta.ai/api/hatch/oauth/callback";
+        if (redirectUri != muse) return result;
+        await result.ExecuteResultAsync(ControllerContext);
+        if (Response.HasStarted || Response.StatusCode != 302) return new EmptyResult();
+        var location = Response.Headers.Location.ToString();
+        if (!location.StartsWith(muse + "?", StringComparison.Ordinal)) return new EmptyResult();
+        Response.Headers.Remove("Location");
+        Response.ContentLength = null;
+        Response.StatusCode = StatusCodes.Status200OK;
+        Response.Headers.CacheControl = "no-store";
+        Response.Headers["Referrer-Policy"] = "no-referrer";
+        Response.Headers.ContentSecurityPolicy = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
+        var link = WebUtility.HtmlEncode(location);
+        return Content($"<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width'><meta http-equiv=refresh content='0;url={link}'><title>返回 Muse</title><p>正在返回 Muse…</p><a href='{link}'>返回 Muse</a>", "text/html; charset=utf-8");
     }
     [IgnoreAntiforgeryToken, HttpPost("/connect/token")]
     public async Task<IActionResult> TokenAsync()
