@@ -44,6 +44,10 @@ services.AddSingleton(new Access(config.GetValue<bool>("Private"), config.GetVal
 var root = config["Images"] ?? Path.Combine(builder.Environment.ContentRootPath, "uploads");
 services.AddSingleton<IImageStorage>(new Travel.Infrastructure.Storage.LocalImageStorage(root));
 services.AddScoped<PlaceImageService>();
+services.AddScoped<McpImageService>();
+services.AddHttpClient<ICommonsImages, Travel.Infrastructure.Storage.CommonsImages>(client =>
+    client.DefaultRequestHeaders.UserAgent.ParseAdd("TravelWeb/1.0 (https://github.com/1072005/travel-web)"))
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
 var issuer = (config["Issuer"] ?? "https://localhost:7443").TrimEnd('/');
 services.AddRemote(config, issuer, builder.Environment.IsDevelopment());
 if (config.GetValue<bool>("Proxy"))
