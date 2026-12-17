@@ -3,6 +3,7 @@ import { ref, computed, onMounted, nextTick, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   Calendar,
+  Trash2,
   Users,
   Plus,
   Pencil,
@@ -73,7 +74,28 @@ function edit(day: Day, index?: number, add?: string) {
   modal.value = { day, index, add }
   drawer.value = false
 }
+async function deleteDay(day: Day) {
+  if (saving.value || !auth.user) return
+  if (
+    !confirm(
+      `確定刪除 ${day.localDate}「${day.title}」及當天 ${day.items.length} 站行程？景點資料會保留。`,
+    )
+  )
+    return
+  saving.value = true
+  drawer.value = false
+  mapOpen.value = false
+  try {
+    await attempt(async () => {
+      await saveDay(day, true)
+      await load(day.localDate)
+    })
+  } finally {
+    saving.value = false
+  }
+}
 function newDay() {
+  mapOpen.value = false
   const date = new Date(days.value.at(-1)?.localDate || new Date())
   if (days.value.length) date.setUTCDate(date.getUTCDate() + 1)
   edit({
@@ -91,6 +113,7 @@ async function selectDay(day: Day) {
 }
 async function load(date?: string, i = 0) {
   await attempt(async () => {
+    const previousIndex = days.value.findIndex((d) => d.localDate === date)
     const [result, members] = await Promise.all([loadDays(), board()])
     info.value = members
     days.value = result.days
@@ -99,7 +122,11 @@ async function load(date?: string, i = 0) {
     if (date)
       await router.replace({
         path: '/',
-        query: { day: days.value.find((d) => d.localDate === date)?.localDate },
+        query: {
+          day:
+            days.value.find((d) => d.localDate === date)?.localDate ??
+            days.value[Math.min(previousIndex, days.value.length - 1)]?.localDate,
+        },
       })
     active.value = Math.min(i, Math.max(0, (current.value?.items.length || 1) - 1))
     modal.value = undefined
@@ -127,7 +154,10 @@ watch(
 )
 onMounted(async () => {
   await load()
-  if (route.query.intent && auth.user && current.value) {
+  if (route.query.intent === 'new-day' && auth.user) {
+    newDay()
+    await router.replace({ path: '/', query: { day: route.query.day } })
+  } else if (route.query.intent && auth.user && current.value) {
     const intent = String(route.query.intent)
     if (intent === 'rename') open('旅程名稱')
     else if (intent === 'new') edit(current.value, current.value.items.length)
@@ -204,7 +234,13 @@ onMounted(async () => {
       </nav>
       <div class="flex justify-between items-center">
         <h3>每日行程</h3>
-        <button v-if="auth.user" aria-label="新增日期" @click="newDay"><Plus /></button>
+        <button v-if="auth.user" class="day-action" @click="newDay"><Plus />新增日期</button>
+        <RouterLink
+          v-else
+          class="day-action"
+          :to="{ path: '/login', query: { intent: 'new-day', day: current?.localDate } }"
+          ><Plus />登入新增日期</RouterLink
+        >
       </div>
       <nav class="dates">
         <button
@@ -216,6 +252,17 @@ onMounted(async () => {
           <b>第 {{ n + 1 }} 天</b><span>{{ dateLabel(d.localDate) }}</span>
         </button>
       </nav>
+      <button
+        v-if="auth.user && current"
+        class="day-action delete-day"
+        :disabled="saving"
+        @click="deleteDay(current)"
+      >
+        <Trash2 />刪除 {{ Number(current.localDate.slice(5, 7)) }}/{{
+          Number(current.localDate.slice(8))
+        }}
+        當日行程
+      </button>
     </aside>
     <section class="listing">
       <p v-if="loading">載入中…</p>
@@ -324,6 +371,7 @@ onMounted(async () => {
         <template v-if="auth.user"
           ><button class="primary" @click="newDay">建立第一天</button
           ><RouterLink to="/places/new">新增地點</RouterLink></template
+        ><RouterLink v-else class="primary" to="/login?intent=new-day">登入建立第一天</RouterLink
         ><RouterLink to="/places">瀏覽共用景點</RouterLink>
       </div>
     </section>
@@ -338,7 +386,13 @@ onMounted(async () => {
         @pick="pick($event, true)"
       />
     </section>
-    <DayEditor v-if="modal" v-bind="modal" @close="modal = undefined" @done="load" />
+    <DayEditor
+      v-if="modal"
+      :dates="days.map((d) => d.localDate)"
+      v-bind="modal"
+      @close="modal = undefined"
+      @done="load"
+    />
     <dialog ref="tools" class="day-editor">
       <div class="flex justify-between items-center mb-4">
         <h2>{{ tool }}</h2>
