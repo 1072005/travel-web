@@ -20,3 +20,6 @@ structuredContent 包含 code、places 與 error。使用者查到重名時需�
 frontend/tests/inspector.mjs 限本機測試，使用範例回呼、client ID 與 localhost:8443。先在獨立測試目錄安裝 @modelcontextprotocol/inspector@2.19.0，使用符合該套件 engines 的 Node 22 修補版本。將 INSPECTOR_CLI 指向該套件下 clients/cli/build/index.js，NODE_EXTRA_CA_CERTS 指向開發用 fullchain.pem，BootstrapPassword 使用隔離測試密碼。從 frontend 執行 `node tests/inspector.mjs` 或 `node tests/inspector.mjs tools/call --tool-name create_place --tool-arg request_id=demo-001 name=Osaka category=景點`。測試授權自動同意，勿用正式帳號。
 
 已測 SDK 用戶端與 Inspector。尚未以使用者實際 AI 應用或手機帳號完成授權、查詢、寫入。需於目標應用確認支援自訂 client ID、PKCE、回呼、scope 及寫入，再以低權限帳號重測。
+
+## Meta Muse
+請為 Muse 使用獨立 ClientId 和 HTTPS Callback。以管線把隨機密碼傳入 docker compose run --rm -T api --register-client --secret-stdin，密碼不可寫進 Git。仍需 PKCE S256。更換臨時網域後須同步更新 Issuer、重新註冊並重新授權。
