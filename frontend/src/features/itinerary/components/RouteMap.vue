@@ -31,7 +31,39 @@ let map: L.Map | undefined,
 let resize: ResizeObserver | undefined
 const card = ref({ x: 0, y: 0, arrow: 0 })
 const markers: HTMLElement[] = []
+// Displace only the labels. The route vertices stay at the true coordinates.
+function separateMarkers() {
+  const gap = window.innerWidth <= 1000 ? 35 : 46
+  const used: { x: number; y: number }[] = []
+  const box = host.value?.getBoundingClientRect()
+  if (!box?.width) return
+  markers.forEach((el) => (el.style.translate = 'none'))
+  const boxes = markers.map((el) => el.getBoundingClientRect())
+  boxes.forEach((rect, index) => {
+    const x = rect.left + rect.width / 2,
+      y = rect.top + rect.height / 2
+    let dx = 0,
+      dy = 0
+    for (let radius = 0; radius < 300; radius += 6) {
+      let clear = false
+      for (let n = 0; n < 12; n++) {
+        dx = Math.round(radius * Math.cos((n * Math.PI) / 6))
+        dy = Math.round(radius * Math.sin((n * Math.PI) / 6))
+        if (x + dx < box.left + 16 || x + dx > box.right - 16) continue
+        if (used.every((p) => Math.hypot(p.x - x - dx, p.y - y - dy) >= gap)) {
+          clear = true
+          break
+        }
+      }
+      if (clear) break
+      if (x < box.left || x > box.right) break
+    }
+    used.push({ x: x + dx, y: y + dy })
+    markers[index].style.translate = dx || dy ? dx + 'px ' + dy + 'px' : 'none'
+  })
+}
 function position() {
+  separateMarkers()
   const target = points.value.find((p) => p.index === props.active)
   if (!target || !host.value) return
   const el = markers[props.active]
@@ -82,7 +114,7 @@ function fit() {
     if (path.length > 1)
       map.fitBounds(L.latLngBounds(path), {
         paddingTopLeft: [46, 200],
-        paddingBottomRight: [46, 125],
+        paddingBottomRight: [46, 135],
         maxZoom: 15,
         animate: false,
       })
@@ -191,7 +223,7 @@ async function roads() {
       gline?.setPath(result.routes[0].path)
       const bounds = new google.maps.LatLngBounds()
       result.routes[0].path.forEach((p) => bounds.extend(p))
-      gm.fitBounds(bounds, 90)
+      gm.fitBounds(bounds, { top: 200, left: 42, right: 42, bottom: 135 })
       status.value = ((result.routes[0].distanceMeters || 0) / 1000).toFixed(1) + ' km'
     } else {
       controller = new AbortController()
@@ -205,7 +237,11 @@ async function roads() {
       const data = await res.json()
       const result = data.routes[0]
       route?.setLatLngs(result.geometry.coordinates.map(([lng, lat]: number[]) => [lat, lng]))
-      if (route) map?.fitBounds(route.getBounds(), { padding: [70, 140] })
+      if (route)
+        map?.fitBounds(route.getBounds(), {
+          paddingTopLeft: [42, 200],
+          paddingBottomRight: [42, 135],
+        })
       status.value = (result.distance / 1000).toFixed(1) + ' km · OSRM'
     }
     road.value = true

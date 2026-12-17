@@ -108,6 +108,9 @@
   z-index: 0;
 }
 .pin-container {
+  pointer-events: none !important;
+}
+.pin-container .stop-pin {
   pointer-events: auto !important;
 }
 .stop-pin {
@@ -263,9 +266,6 @@
   }
 }
 
-.plan .leaflet-tile-pane {
-  filter: saturate(0.58) brightness(1.055) contrast(0.93);
-}
 .plan .leaflet-overlay-pane path {
   stroke-width: 4.5;
 }
@@ -319,7 +319,7 @@
   font-size: 16px;
 }
 .plan .entry h2 {
-  font-size: 21px;
+  font-size: 22px;
 }
 .plan .dates span {
   white-space: pre;
@@ -361,5 +361,166 @@
   .map-actions {
     left: 8px;
     bottom: 25px;
+  }
+}
+.portrait {
+  width: 38px;
+  height: 38px;
+  background: #edf0f5;
+  border: 2px solid white;
+  border-radius: 50%;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  font-size: 14px;
+  font-weight: 600;
+  object-fit: cover;
+}
+.stack {
+  gap: 0;
+  padding: 0 4px;
+}
+.stack .portrait + .portrait {
+  margin-left: -6px;
+}
+.count {
+  margin-left: auto;
+  background: #e6e9ef;
+  border-radius: 50%;
+  min-width: 25px;
+  font-size: 15px;
+}
+.plan .controls .portrait {
+  margin-right: 12px;
+}
+.guest-edit {
+  display: none;
+}
+.entry:hover .guest-edit,
+.entry:focus-within .guest-edit {
+  display: inline-flex;
+}
+
+.plan .stop-main small {
+  font-family: Arial, sans-serif;
+  font-size: 18px;
+}
+#context {
+  font-weight: 700;
+  font-size: 20px;
+}
+#context button {
+  padding: 4px;
+}
+#companions .stack span {
+  display: inline-grid;
+}
+@media (max-width: 1200px) {
+  .controls .portrait {
+    display: none;
+  }
+  #companions .stack {
+    display: none;
+  }
+}
+@media (max-width: 1000px) {
+  .plan .stop-main small {
+    font-size: 14px;
+  }
+}
+
+.plan .entry .portrait {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  aspect-ratio: 1;
+}
+.plan .leaflet-tile-pane {
+  filter: saturate(0.68) brightness(1.12) contrast(0.84) opacity(0.8);
+}
+@media (max-width: 1000px) {
+  .plan .pin-card {
+    top: 69px !important;
+    left: 50% !important;
+    width: calc(100% - 20px);
+    height: 78px;
+    padding: 8px;
+  }
+  .pin-card:after {
+    display: none;
+  }
+  .plan .pin-card img {
+    width: 76px;
+    height: 60px;
+  }
+  .plan .pin-card b {
+    font-size: 17px;
+  }
+  .route-map .stop-pin {
+    width: 27px;
+    height: 27px;
+    min-height: 27px;
+    border-width: 2px;
+    font-size: 15px;
+    margin-left: 4px;
+    margin-top: 11px;
+  }
+  .route-map .stop-pin:after {
+    content: '';
+    position: absolute;
+    inset: -4px;
+    border-radius: 50%;
+  }
+}
+@media (min-width: 1001px) {
+  .plan-title .primary {
+    align-self: flex-end;
+    margin-bottom: 7px;
+    min-width: 128px;
+  }
+  .plan-title .text-slate-500 {
+    font-size: 19px;
+    font-weight: 600;
+  }
+  .plan aside nav {
+    font-size: 18px;
+  }
+  .plan aside button {
+    min-height: 40px;
+  }
+  .plan .listing {
+    padding-left: 26px;
+    padding-right: 14px;
+  }
+  .plan .plan-title {
+    padding-right: 8px;
+  }
+  .plan .entry {
+    padding-block: 7px;
+  }
+  .plan .entry .stop-main img {
+    height: 94px;
+  }
+  .plan .entry:hover {
+    background: #ebf1ff;
+  }
+  .plan .entry:has(.arrange) .portrait {
+    margin-right: 2px;
+  }
+  .plan .row:has(.stop-main:hover) .guest-edit {
+    display: inline-flex;
+  }
+  .plan .stop-main p {
+    font-weight: 500;
+    color: #51555d;
+  }
+  .plan .pin-card b {
+    font-size: 18px;
+  }
+  .plan .map-find {
+    top: 26px;
+  }
+  .plan .leaflet-tile-pane {
+    filter: saturate(0.68) brightness(1.15) contrast(0.89) opacity(0.69);
   }
 }

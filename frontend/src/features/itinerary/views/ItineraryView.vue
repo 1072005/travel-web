@@ -21,6 +21,9 @@ import {
 import { useAuth } from '@/features/auth/stores/authStore'
 import { attempt, message } from '@/shared/api/http'
 import { loadDays, saveDay, move, time, photo, type Day, dateLabel, navigation } from '../api/days'
+import PeoplePanel from '../components/PeoplePanel.vue'
+import PortraitBadge from '../components/PortraitBadge.vue'
+import { board, rename, type Board } from '../api/companions'
 import RouteMap from '../components/RouteMap.vue'
 import DayEditor from '../components/DayEditor.vue'
 import '../itinerary.css'
@@ -62,7 +65,22 @@ const budget = computed(() => {
       totals[d.currency] = (totals[d.currency] || 0) + d.estimatedCost
   return totals
 })
+const info = ref<Board>({ title: null, version: '', people: [] })
+const newTitle = ref('')
+function byEditor(alias?: string | null) {
+  return info.value.people.find((m) => m.alias === alias)
+}
+function changeTitle() {
+  attempt(async () => {
+    await rename(newTitle.value, info.value.version)
+    info.value = await board()
+    title.value = info.value.title!
+    tools.value?.close()
+  })
+}
 function open(name: string) {
+  message.value = ''
+  newTitle.value = title.value
   tool.value = name
   drawer.value = false
   tools.value?.showModal()
@@ -92,7 +110,7 @@ async function load(date?: string, i = 0) {
   await attempt(async () => {
     const result = await loadDays()
     days.value = result.days
-    title.value = result.title
+    title.value = info.value.title || result.title
     googleKey.value = result.googleKey
     if (date)
       await router.replace({
@@ -124,7 +142,18 @@ watch(
   () => (active.value = 0),
 )
 onMounted(async () => {
+  await attempt(async () => {
+    info.value = await board()
+  })
   await load()
+  if (route.query.intent && auth.user && current.value) {
+    const intent = String(route.query.intent)
+    if (intent === 'rename') open('旅程名稱')
+    else if (intent === 'new') edit(current.value, current.value.items.length)
+    else if (/^\d+$/.test(intent) && current.value.items[Number(intent)])
+      edit(current.value, Number(intent))
+    await router.replace({ path: '/', query: { day: current.value.localDate } })
+  }
   if (route.query.add && current.value && auth.user) {
     edit(current.value, current.value.items.length, String(route.query.add))
     await router.replace({ path: '/', query: { day: current.value.localDate } })
@@ -137,21 +166,30 @@ onMounted(async () => {
   <main class="workspace plan" :class="{ showDetail: mapOpen }">
     <Teleport to="#context"
       ><span class="truncate">{{ title }}</span
-      ><button v-if="auth.user && current" aria-label="編輯當日標題" @click="edit(current)">
+      ><button
+        aria-label="編輯旅程名稱"
+        @click="
+          auth.user
+            ? open('旅程名稱')
+            : router.push({ path: '/login', query: { intent: 'rename', day: current?.localDate } })
+        "
+      >
         <Pencil /></button
     ></Teleport>
     <Teleport to="#companions">
       <span v-if="last" class="desktop text-slate-600 text-sm"
         >最後更新：{{
           new Date(last).toLocaleString('zh-TW', {
-            month: 'numeric',
-            day: 'numeric',
+            hour12: false,
             hour: '2-digit',
             minute: '2-digit',
           })
         }}</span
       >
-      <button class="desktop" @click="open('旅伴管理')"><Users />旅伴</button>
+      <button class="desktop stack" aria-label="查看旅伴" @click="open('旅伴管理')">
+        <PortraitBadge v-for="m in info.people.slice(0, 3)" :key="m.alias" :member="m" />
+        <span v-if="info.people.length > 3" class="portrait">+{{ info.people.length - 3 }}</span>
+      </button>
       <button class="desktop border-l" @click="open('邀請旅伴')"><UserPlus />邀請</button></Teleport
     >
     <button
@@ -174,7 +212,9 @@ onMounted(async () => {
       </p>
       <nav class="border-b my-4 pb-3">
         <button @click="open('行程摘要')"><Calendar />行程摘要</button
-        ><button @click="open('旅伴管理')"><Users />旅伴管理</button>
+        ><button @click="open('旅伴管理')">
+          <Users />旅伴管理<span class="count">{{ info.people.length }}</span>
+        </button>
       </nav>
       <div class="flex justify-between items-center">
         <h3>每日行程</h3>
@@ -214,7 +254,12 @@ onMounted(async () => {
                 })
               }}</span>
             </div>
-            <h2>{{ current.title }}</h2>
+            <h2>
+              {{ current.title
+              }}<button v-if="auth.user" aria-label="編輯當日標題" @click="edit(current)">
+                <Pencil />
+              </button>
+            </h2>
           </div>
           <button
             v-if="auth.user"
@@ -223,7 +268,11 @@ onMounted(async () => {
           >
             <Plus />新增地點
           </button>
-          <RouterLink v-else class="primary shrink-0" to="/login" title="登入後新增地點"
+          <RouterLink
+            v-else
+            class="primary shrink-0"
+            :to="{ path: '/login', query: { day: current.localDate, intent: 'new' } }"
+            title="登入後新增地點"
             ><Plus />新增地點</RouterLink
           ><button class="mobile" @click="mapOpen = true"><Map />地圖</button>
         </div>
@@ -248,6 +297,17 @@ onMounted(async () => {
                 </div>
               </button>
               <div class="controls">
+                <PortraitBadge
+                  v-if="byEditor(stop.place.editor)"
+                  :member="byEditor(stop.place.editor)!"
+                />
+                <RouterLink
+                  v-if="!auth.user"
+                  class="guest-edit btn"
+                  aria-label="登入編輯行程"
+                  :to="{ path: '/login', query: { day: current.localDate, intent: i } }"
+                  ><Pencil
+                /></RouterLink>
                 <template v-if="auth.user"
                   ><button
                     v-if="i > 0"
@@ -347,13 +407,12 @@ onMounted(async () => {
           ></RouterLink
         ></template
       >
-      <template v-if="tool.includes('旅伴')"
-        ><RouterLink v-if="auth.user?.isAdmin" class="primary" to="/admin/users"
-          >管理旅伴帳號</RouterLink
-        >
-        <p v-else>由管理員建立旅伴帳號。已擁有帳號的旅伴可以登入後共同編輯。</p>
-        <RouterLink v-if="!auth.user" class="btn" to="/login">登入</RouterLink></template
-      >
+      <form v-if="tool === '旅程名稱'" class="grid gap-3" @submit.prevent="changeTitle">
+        <label>旅程標題<input v-model.trim="newTitle" maxlength="100" required /></label
+        ><button class="primary">儲存名稱</button>
+        <p>{{ message }}</p>
+      </form>
+      <PeoplePanel v-if="tool.includes('旅伴')" :key="tool" :people="info.people" />
     </dialog>
   </main>
 </template>

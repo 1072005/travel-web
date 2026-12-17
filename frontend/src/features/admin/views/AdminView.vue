@@ -54,7 +54,16 @@ function selectAccount(a?: Account) {
           {{ users.find((a) => a.id === l.actorId)?.userName }}
         </p>
         <details>
-          <summary>{{ l.action }} · {{ JSON.parse(l.afterJson).Data.Name }}</summary>
+          <summary>
+            {{ l.action }} ·
+            {{
+              l.entityType === 'Place'
+                ? JSON.parse(l.afterJson).Data.Name
+                : l.entityType === 'Day'
+                  ? '每日行程'
+                  : '旅程標題'
+            }}
+          </summary>
           <pre class="whitespace-pre-wrap">{{ l.beforeJson }} → {{ l.afterJson }}</pre>
         </details>
         <button v-if="l.action === 'delete'" @click="perform(() => api.restore(l))">

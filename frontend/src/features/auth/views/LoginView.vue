@@ -22,7 +22,8 @@ function submit() {
     }
     const url = String(route.query.returnTo || '')
     if (url.startsWith('/connect/authorize?')) location.assign(url)
-    else await router.push('/')
+    else
+      await router.push({ path: '/', query: { intent: route.query.intent, day: route.query.day } })
   })
 }
 </script>
