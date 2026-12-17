@@ -33,6 +33,10 @@ PlaceEditView 將表單轉為可空欄位，驗證後呼叫 placeApi.save。http
 
 PlaceGallery 將單一檔案放入 FormData，placeApi.album 附加版本及 CSRF。PlaceImagesController 接收串流。PlaceImageService 查驗帳號與容量，LocalImageStorage 以 SkiaSharp 識別格式及像素，轉為 WebP 存入隨機檔名。PlaceService 再驗權限、版本與張數，加入 metadata，更新封面及排序並以 SQL 交易提交。寫入失敗會嘗試移除新檔。讀取前重新查核景點、瀏覽權與圖片歸屬。
 
+## 每日行程與地圖
+
+首頁 ItineraryView 組合 DayEditor、RouteMap、PeoplePanel 與 PortraitBadge。days.ts 封裝當日行程和順序，companions.ts 管理標題、頭像與邀請。RouteMap 將有效經緯度轉成依時間排序的標記，兩側以選取索引同步。初始為站點連線，使用者要求道路查詢後才送出座標。邀請以 JoinView 接收 fragment，成功後回到登入。ItineraryController → ItineraryService → IDays / Days 寫入日期、明細、稽核。CompanionsController 經 IAccounts 使用 Identity 與 BoardSettings。
+
 ## 交付檔案樹
 
 以下列出版本庫中的完整相對路徑，排除生成物、秘密及個人工作區檔案。
@@ -55,6 +59,8 @@ backend/src/Travel.Api/appsettings.json
 backend/src/Travel.Api/Authentication/OAuthController.cs
 backend/src/Travel.Api/Authentication/Remote.cs
 backend/src/Travel.Api/Controllers/AuthController.cs
+backend/src/Travel.Api/Controllers/CompanionsController.cs
+backend/src/Travel.Api/Controllers/ItineraryController.cs
 backend/src/Travel.Api/Controllers/PlaceImagesController.cs
 backend/src/Travel.Api/Controllers/PlacesController.cs
 backend/src/Travel.Api/Mcp/Tools/PlaceTools.cs
@@ -63,6 +69,7 @@ backend/src/Travel.Api/Program.cs
 backend/src/Travel.Api/Travel.Api.csproj
 backend/src/Travel.Application/Features/Auth/IAccounts.cs
 backend/src/Travel.Application/Features/Images/PlaceImageService.cs
+backend/src/Travel.Application/Features/Itinerary/ItineraryService.cs
 backend/src/Travel.Application/Features/Places/PlaceInput.cs
 backend/src/Travel.Application/Features/Places/PlaceService.cs
 backend/src/Travel.Application/Interfaces/IImageStorage.cs
@@ -70,6 +77,7 @@ backend/src/Travel.Application/Interfaces/IPlaces.cs
 backend/src/Travel.Application/packages.lock.json
 backend/src/Travel.Application/Travel.Application.csproj
 backend/src/Travel.Domain/Entities/AuditLog.cs
+backend/src/Travel.Domain/Entities/ItineraryDay.cs
 backend/src/Travel.Domain/Entities/McpRequest.cs
 backend/src/Travel.Domain/Entities/Place.cs
 backend/src/Travel.Domain/Entities/PlaceImage.cs
@@ -77,17 +85,26 @@ backend/src/Travel.Domain/packages.lock.json
 backend/src/Travel.Domain/Travel.Domain.csproj
 backend/src/Travel.Infrastructure/Identity/Accounts.cs
 backend/src/Travel.Infrastructure/Identity/ApplicationUser.cs
+backend/src/Travel.Infrastructure/Identity/BoardSettings.cs
 backend/src/Travel.Infrastructure/packages.lock.json
+backend/src/Travel.Infrastructure/Persistence/Configurations/DayConfiguration.cs
 backend/src/Travel.Infrastructure/Persistence/Configurations/PlaceConfiguration.cs
 backend/src/Travel.Infrastructure/Persistence/Migrations/20261216162433_Initial.cs
 backend/src/Travel.Infrastructure/Persistence/Migrations/20261216162433_Initial.Designer.cs
+backend/src/Travel.Infrastructure/Persistence/Migrations/20261216170154_DailyRoute.cs
+backend/src/Travel.Infrastructure/Persistence/Migrations/20261216170154_DailyRoute.Designer.cs
+backend/src/Travel.Infrastructure/Persistence/Migrations/20261216171306_Companions.cs
+backend/src/Travel.Infrastructure/Persistence/Migrations/20261216171306_Companions.Designer.cs
 backend/src/Travel.Infrastructure/Persistence/Migrations/TravelDbContextModelSnapshot.cs
+backend/src/Travel.Infrastructure/Persistence/Repositories/Days.cs
 backend/src/Travel.Infrastructure/Persistence/Repositories/Places.cs
 backend/src/Travel.Infrastructure/Persistence/TravelDbContext.cs
 backend/src/Travel.Infrastructure/Storage/LocalImageStorage.cs
 backend/src/Travel.Infrastructure/Travel.Infrastructure.csproj
 backend/tests/Travel.Api.IntegrationTests/ApiTests.cs
 backend/tests/Travel.Api.IntegrationTests/CollaborationTests.cs
+backend/tests/Travel.Api.IntegrationTests/CompanionTests.cs
+backend/tests/Travel.Api.IntegrationTests/DaysTests.cs
 backend/tests/Travel.Api.IntegrationTests/ImagesTests.cs
 backend/tests/Travel.Api.IntegrationTests/McpTests.cs
 backend/tests/Travel.Api.IntegrationTests/packages.lock.json
@@ -129,6 +146,15 @@ frontend/src/features/admin/api/adminApi.ts
 frontend/src/features/admin/views/AdminView.vue
 frontend/src/features/auth/stores/authStore.ts
 frontend/src/features/auth/views/LoginView.vue
+frontend/src/features/itinerary/api/companions.ts
+frontend/src/features/itinerary/api/days.ts
+frontend/src/features/itinerary/components/DayEditor.vue
+frontend/src/features/itinerary/components/PeoplePanel.vue
+frontend/src/features/itinerary/components/PortraitBadge.vue
+frontend/src/features/itinerary/components/RouteMap.vue
+frontend/src/features/itinerary/itinerary.css
+frontend/src/features/itinerary/views/ItineraryView.vue
+frontend/src/features/itinerary/views/JoinView.vue
 frontend/src/features/places/api/placeApi.ts
 frontend/src/features/places/components/PlaceDetail.vue
 frontend/src/features/places/components/PlaceGallery.vue
@@ -136,14 +162,19 @@ frontend/src/features/places/composables/usePlaces.ts
 frontend/src/features/places/schemas/placeSchema.ts
 frontend/src/features/places/views/PlaceEditView.vue
 frontend/src/features/places/views/PlaceListView.vue
+frontend/src/google.d.ts
 frontend/src/main.ts
 frontend/src/router/index.ts
 frontend/src/shared/api/http.ts
 frontend/tests/e2e/conflict.spec.ts
+frontend/tests/e2e/days.spec.ts
+frontend/tests/e2e/maps.spec.ts
 frontend/tests/e2e/places.spec.ts
 frontend/tests/inspector.mjs
 frontend/tests/load.mjs
 frontend/tests/seed.mjs
+frontend/tests/seedDays.mjs
+frontend/tests/seedPortraits.mjs
 frontend/tests/unit/schema.test.ts
 frontend/tsconfig.json
 frontend/vite.config.ts

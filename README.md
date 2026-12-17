@@ -1,6 +1,14 @@
 # 漫遊 · Travel Together
 
-共用景點與相簿，繁體中文介面。訪客預設唯讀，停用公開瀏覽可設 PRIVATE=true。管理員建立帳號，登入後可共同編輯。P0 桌面右欄為景點詳情和外部地圖連結。每日行程與互動地圖不在此版本。
+共用景點與相簿，繁體中文介面。訪客預設唯讀，停用公開瀏覽可設 PRIVATE=true。管理員建立帳號，登入後可共同編輯。首頁提供每日行程、時間排序、編號地圖與開車路線。/places 保留原本的共用景點與相簿。點選行程列可在右側定位，點地標可反查左側行程。點「…」查看景點。手機以導覽抽屜切換日期，點「返回行程」回清單。
+
+## 行程與旅伴
+
+- 登入後可建立日期、編輯每日標題、加入現有景點或建立新景點，設定起訖與交通備註。時間按開始時間排序。上下箭頭交換兩個時段內的景點及備註。刪除一天或一站不會刪除景點。頂欄鉛筆編輯整體名稱。
+- 各站請填座標。地圖依行程顯示站序連線，點「開車路線」才會送出座標並計算道路距離。無座標站點會被標示並略過。Google Maps 連結可用地址開啟導航，外部服務可能限制途經點數。
+- 預設 Leaflet + OpenStreetMap。路線查詢使用 OSRM 示範服務，僅適合低頻展示。公開部署前請依供應商政策設定可用服務。若需原生 Google 地圖，設定 .env 中 GOOGLE_MAPS_BROWSER_KEY，於 Google Cloud 啟用 Maps JavaScript API、Routes API，限制來源網域與可用 API，再重建 api 容器並重啟 Nginx。這是公開瀏覽器金鑰，不可填伺服器秘密。ITINERARY_TITLE 設定尚未存檔前的預設標題。
+- 僅管理員可產生一次性邀請。連結接受後生效，未授權訪客只可瀏覽。分享按鈕只複製網址。旅伴可上傳公開頭像，完整帳號清單僅管理員可查。工具包含逐段 Google 導航、住宿分類與每幣別的預估費用加總。
+- 新資料庫不會自動產生行程。僅在空白本機測試站台依序執行 frontend 下的 `node tests/seed.mjs`、`node tests/seedDays.mjs`、`node tests/seedPortraits.mjs`，使用 TEST_URL（https://localhost:5178 或本機 Compose 網址）、BootstrapPassword 及 DESIGN_FILE（設計稿絕對路徑）。最後一支腳本會建立四個隨機密碼的示例帳號並設定參考頭像，只有測試資料與單一管理員時才可使用。示例座標為近似位置，請在實際出遊前核對。地圖與行程 E2E 使用此前置資料。
 
 [桌面預覽](docs/ui-review/1586.png) · [手機預覽](docs/ui-review/360.png) · [架構](docs/architecture.md) · [API](docs/api.md) · [資料庫](docs/database.md) · [MCP](docs/mcp.md) · [決策](docs/decisions.md) · [驗收](docs/test-report.md)
 
@@ -53,7 +61,7 @@ dotnet dev-certs https -ep $env:DEV_CERT -p $env:DEV_PASSWORD
 npm run dev -- --port 5178 --strictPort
 ```
 
-第三個終端機於 frontend 執行 `npm run test:e2e`。可選 `npm run seed` 僅寫入 localhost:5178 的開發資料，執行前設定測試管理員 BootstrapPassword。若有原始設計圖可設定 DESIGN_FILE 為 final.png 絕對路徑，使用其中的示例照片建立測試相簿。每次執行會新增七筆，請勿重複匯入。效能抽測使用 `node tests/load.mjs`，預設連線本機 8443。
+第三個終端機於 frontend 執行 `npm run test:e2e`。可選 `npm run seed` 僅寫入 localhost 開發站台 的開發資料，執行前設定測試管理員 BootstrapPassword。若有原始設計圖可設定 DESIGN_FILE 為 final.png 絕對路徑，使用其中的示例照片建立測試相簿。每次執行會新增七筆，請勿重複匯入。效能抽測使用 `node tests/load.mjs`，預設連線本機 8443。
 
 ## 部署與維運
 
