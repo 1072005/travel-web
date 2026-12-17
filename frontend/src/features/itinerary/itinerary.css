@@ -621,3 +621,22 @@
     min-width: 55px;
   }
 }
+.plan .day-action {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  min-height: 44px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--color-action);
+}
+.plan .day-action svg { width: 18px; height: 18px; }
+.plan .delete-day {
+  margin-top: 10px;
+  width: 100%;
+  justify-content: center;
+  color: #ad3232;
+  border: 1px solid #f0d2d2;
+  border-radius: 10px;
+}
+.plan .delete-day:hover { background: #fff4f4; }

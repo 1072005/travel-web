@@ -5,7 +5,7 @@ import { list, get } from '@/features/places/api/placeApi'
 import type { Place } from '@/features/places/schemas/placeSchema'
 import { attempt, message, code } from '@/shared/api/http'
 import { saveDay, type Day } from '../api/days'
-const props = defineProps<{ day: Day; index?: number; add?: string }>()
+const props = defineProps<{ day: Day; dates: string[]; index?: number; add?: string }>()
 const emit = defineEmits<{ close: []; done: [date: string, index: number] }>()
 const dialog = ref<HTMLDialogElement>(),
   busy = ref(false)
@@ -34,6 +34,11 @@ onMounted(() => {
   }
 })
 async function submit(remove = false) {
+  if (busy.value) return
+  if (!props.day.version && props.dates.includes(date.value)) {
+    message.value = '這一天已有行程，請選擇其他日期'
+    return
+  }
   if (
     remove &&
     !confirm(item ? '從行程移除這一站？景點仍會保留。' : '刪除這一天及當日安排？景點仍會保留。')
