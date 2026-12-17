@@ -53,7 +53,7 @@ async function share() {
     ></div>
     <div class="grow"></div>
     <div id="companions" class="desktop flex items-center gap-3"></div>
-    <button class="dark" @click="share"><Share2 />分享</button>
+    <button v-if="route.path !== '/join'" class="dark" @click="share"><Share2 />分享</button>
     <RouterLink v-if="!auth.user" to="/login" class="btn"><LogIn />登入</RouterLink>
     <details ref="accountMenu" v-else class="relative">
       <summary>{{ auth.user.userName }}</summary>

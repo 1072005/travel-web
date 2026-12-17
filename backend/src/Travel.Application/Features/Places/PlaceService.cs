@@ -13,8 +13,8 @@ public class PlaceService(IPlaces store, IAccounts accounts, PlaceValidator vali
     internal static PlaceView Visible(Place p, ClaimsPrincipal user)
     {
         var value = PlaceView.From(p);
-        if (user.Identity?.IsAuthenticated != true) return value;
-        var alias = Convert.ToHexString(SHA256.HashData(p.UpdatedBy.ToByteArray()))[..6];
+        // Public itinerary portraits use non-login aliases only.
+        var alias = Convert.ToHexString(SHA256.HashData(p.UpdatedBy.ToByteArray()))[..12];
         return value with { Editor = alias };
     }
     public async Task<PlaceView[]> ListAsync(ClaimsPrincipal user, string? category, string? keyword, string? status, int page, int size, CancellationToken ct)

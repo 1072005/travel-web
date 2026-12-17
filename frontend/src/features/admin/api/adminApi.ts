@@ -4,6 +4,7 @@ export type Audit = {
   id: string
   actorId: string
   entityId: string
+  entityType: string
   action: string
   source: string
   createdAt: string

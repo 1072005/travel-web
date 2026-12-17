@@ -8,6 +8,7 @@ const admin = () => import('@/features/admin/views/AdminView.vue')
 const router = createRouter({
   history: createWebHistory(),
   routes: [
+    { path: '/join', component: () => import('@/features/itinerary/views/JoinView.vue') },
     {
       path: '/',
       alias: '/itinerary',

@@ -69,7 +69,7 @@ if (args.Contains("--clean-images"))
     var db = scope.ServiceProvider.GetRequiredService<TravelDbContext>();
     if (Directory.Exists(root)) foreach (var file in Directory.EnumerateFiles(root, "*.webp"))
     {
-        if (File.GetLastWriteTimeUtc(file) < DateTime.UtcNow.AddDays(-1) && !await db.PlaceImages.AnyAsync(i => i.StorageKey == Path.GetFileName(file))) File.Delete(file);
+        if (File.GetLastWriteTimeUtc(file) < DateTime.UtcNow.AddDays(-1) && !await db.Users.AnyAsync(u => u.AvatarKey == Path.GetFileName(file)) && !await db.PlaceImages.AnyAsync(i => i.StorageKey == Path.GetFileName(file))) File.Delete(file);
     }
     return;
 }

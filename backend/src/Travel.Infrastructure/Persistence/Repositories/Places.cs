@@ -27,7 +27,7 @@ public class Places(TravelDbContext db) : IPlaces
         catch (DbUpdateException e) when (e.InnerException is Microsoft.Data.SqlClient.SqlException { Number: 2601 or 2627 }) { throw new Fault(409, "請求已處理，請以原請求重試"); }
     }
     public void Log(AuditLog log) => db.AuditLogs.Add(log);
-    public Task<AuditLog[]> HistoryAsync(int page, CancellationToken ct) => db.AuditLogs.AsNoTracking().Where(x => x.EntityType == "Place").OrderByDescending(a => a.CreatedAt).Skip((page - 1) * 20).Take(20).ToArrayAsync(ct);
+    public Task<AuditLog[]> HistoryAsync(int page, CancellationToken ct) => db.AuditLogs.AsNoTracking().OrderByDescending(a => a.CreatedAt).Skip((page - 1) * 20).Take(20).ToArrayAsync(ct);
     public Task<McpRequest?> ReplayAsync(Guid actor, string requestId, CancellationToken ct) => db.McpRequests.AsNoTracking().SingleOrDefaultAsync(m => m.ActorId == actor && m.RequestId == requestId, ct);
     public void Remember(McpRequest request) => db.McpRequests.Add(request);
 }

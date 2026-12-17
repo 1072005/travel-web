@@ -93,11 +93,13 @@ async function submit(remove = false) {
       </template>
       <template v-else>
         <div v-if="chosen" class="flex justify-between items-center">
-          <b>{{ chosen.data.name }}</b
-          ><button
+          <b>{{ chosen.data.name }}</b><button
             type="button"
             @click="
-              ()=>{chosen = undefined;search()}
+              () => {
+                chosen = undefined
+                search()
+              }
             "
           >
             更換景點

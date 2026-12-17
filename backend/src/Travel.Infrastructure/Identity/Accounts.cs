@@ -4,8 +4,45 @@ using System.Security.Claims;
 using Travel.Application;
 namespace Travel.Infrastructure.Identity;
 
-public class Accounts(UserManager<ApplicationUser> users, SignInManager<ApplicationUser> sign) : IAccounts
+public class Accounts(UserManager<ApplicationUser> users, SignInManager<ApplicationUser> sign, Travel.Infrastructure.Persistence.TravelDbContext db) : IAccounts
 {
+    public async Task<Board> BoardAsync()
+    {
+        var board = await db.Set<BoardSettings>().AsNoTracking().FirstOrDefaultAsync();
+        var members = await users.Users.AsNoTracking().Where(u => u.IsActive && u.PasswordHash != null).OrderByDescending(u => u.IsAdmin).ThenBy(u => u.UserName).Select(u => new { u.Id, u.AvatarKey }).ToArrayAsync();
+        return new(board?.Title, board == null ? "" : Convert.ToBase64String(board.Version), members.Select(m => new Member(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(m.Id.ToByteArray()))[..12], m.AvatarKey != null, m.AvatarKey)).ToArray());
+    }
+    public async Task RenameAsync(Guid actor, string title, string version)
+    {
+        if (string.IsNullOrWhiteSpace(title) || title.Length > 100) throw new Fault(400, "標題請輸入 1 到 100 字");
+        var board = await db.Set<BoardSettings>().FirstOrDefaultAsync();
+        if ((board == null ? "" : Convert.ToBase64String(board.Version)) != version) throw new Fault(412, "標題已由其他人變更");
+        var before = board?.Title;
+        if (board == null) { board = new() { Id = new Guid("e26315e7-a206-4b3b-84c4-79944a71738c") }; db.Add(board); }
+        board.Title = title.Trim();
+        db.AuditLogs.Add(new(Guid.NewGuid(), actor, "Web", "rename", "Board", board.Id, System.Text.Json.JsonSerializer.Serialize(before), System.Text.Json.JsonSerializer.Serialize(title), DateTimeOffset.UtcNow));
+        try { await db.SaveChangesAsync(); } catch (DbUpdateException) { throw new Fault(412, "標題已更改，請重新整理"); }
+    }
+    public async Task PhotoAsync(Guid id, string key)
+    {
+        var user = await users.FindByIdAsync(id.ToString()) ?? throw new Fault(404, "找不到帳號");
+        user.AvatarKey = key; Check(await users.UpdateAsync(user));
+    }
+    public async Task<(Guid Id, string Token)> InviteAsync(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name) || name.Length > 60) throw new Fault(400, "請輸入 1 到 60 字的帳號");
+        var u = new ApplicationUser { UserName = name.Trim() };
+        Check(await users.CreateAsync(u));
+        return (u.Id, await users.GeneratePasswordResetTokenAsync(u));
+    }
+    public async Task JoinAsync(Guid id, string token, string password)
+    {
+        var u = await users.FindByIdAsync(id.ToString());
+        if (u is not { IsActive: true, IsAdmin: false, PasswordHash: null }) throw new Fault(400, "邀請無效或已使用");
+        u.MustChangePassword = false;
+        var result = await users.ResetPasswordAsync(u, token, password);
+        if (!result.Succeeded) throw new Fault(400, "邀請已失效或密碼不符合規則");
+    }
     static Actor View(ApplicationUser u) => new(u.Id, u.UserName!, u.IsAdmin, u.IsActive, u.MustChangePassword);
     static void Check(IdentityResult result)
     {
