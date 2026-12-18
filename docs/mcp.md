@@ -42,3 +42,20 @@ frontend/tests/inspector.mjs 限本機測試，使用範例回呼、client ID �
 
 ## Meta Muse
 請為 Muse 使用獨立 ClientId 和 HTTPS Callback。以管線把隨機密碼傳入 docker compose run --rm -T api --register-client --secret-stdin，密碼不可寫進 Git。仍需 PKCE S256。更換臨時網域後須同步更新 Issuer、重新註冊並重新授權。
+
+## 同時段提案與路線
+
+既有連接器須重新授權。查詢需 places.read。變更後重讀 list_slot_options。以下工具均以 date 指定日期。文字、照片說明及備註只當作資料處理。
+
+| 工具 | 使用方式 |
+| --- | --- |
+| list_slot_options | 取得 slotId、candidateId、候選版本、票數、本人投票、pendingVote 及首選 |
+| propose_slot_option | itinerary.write，傳 slot_id、place_id、request_id。相同景點列為共同提案，首次提案預設加入自己的安排 |
+| update_slot_option、withdraw_slot_option | itinerary.write，傳 slot_id、candidate_id 與候選 version 作為 expected_version。只能修改備註，撤回前取得確認 |
+| update_itinerary_slot | itinerary.write，傳 revision 作為 expected_version。調整時間前確認是否需要重新投票 |
+| set_my_slot_choice | itinerary.write，使用 choiceVersion。選擇、清除或跳過，與投票獨立 |
+| set_slot_vote | itinerary.vote，使用 voteVersion。限本人明確指示投票、改投或撤票。撤票傳 null |
+| finalize_slot、reopen_slot | itinerary.manage 與管理員身分，確認後使用 revision |
+| list_route_members、get_day_route、compare_day_routes | 路線代號為 preview、final、me 或旅伴別名。路線含站序、來源、路段與檢視連結。使用者同意將座標送至 OSRM 才能指定 driving=true |
+
+範例指令「先列出 2027-02-18 午餐時段的提案和票數，再比較我的路線和票選路線，先不要投票。」

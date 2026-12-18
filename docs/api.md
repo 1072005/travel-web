@@ -45,3 +45,16 @@ PATCH 傳如 `{"description":"公園散步"}`，省略欄位不改，選填欄�
 ProblemDetails 錯誤以 HTTP 狀態判斷。400 格式或 CSRF、401 需登入、403 無權或需改密碼、404 查無資源、409 重複或上限、412 版本衝突、413 圖片過大、415 不支援、428 缺少版本、429 限速。412 時保留草稿，重新查詢後再決定合併。
 
 PUT /api/v1/auth/display-name 僅能修改本人公開暱稱，displayName 最多 24 字，留空移除。需登入並提供 CSRF。
+
+## 多人規劃
+GET /api/v1/planning/{yyyy-MM-dd} 依原行程順序回傳 slots 和 routes。訪客可看共同路線及票數。登入後才取得提案者、本人投票與個人路線。POST 同一路徑須附 X-CSRF、action 與 slotId，成功回傳新狀態。
+
+| 操作 | 欄位 |
+| --- | --- |
+| propose | placeId、note、requestId，重試沿用相同內容和識別碼 |
+| vote、choice | candidateId，清除傳 null。version 分別取 voteVersion、choiceVersion。choice 可加 skip |
+| edit、withdraw | candidateId、候選 version。edit 另傳 note |
+| time | start、end、version 取 revision，有效票須 confirm 才能轉為待確認 |
+| finalize、reopen | version 取 revision。定案指定 candidateId，限管理員 |
+
+POST /api/v1/planning/{yyyy-MM-dd}/estimate?key=preview 由使用者確認後呼叫，將路線座標交由 OSRM 計算開車里程、分鐘與時間不足的路段。沒有路況保證。查不到時保留空檔資訊。

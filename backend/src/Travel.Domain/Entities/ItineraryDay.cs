@@ -14,6 +14,11 @@ public class ItineraryItem
     public Guid Id { get; set; }
     public Guid? EditorId { get; set; }
     public DateTimeOffset? EditedAt { get; set; }
+    public Guid? FinalId { get; set; }
+    public Guid? Creator { get; set; }
+    public Guid Revision { get; set; } = Guid.NewGuid();
+    public List<SlotOption> Options { get; set; } = [];
+    public List<SlotMember> Members { get; set; } = [];
     public Guid DayId { get; set; }
     public Guid PlaceId { get; set; }
     public Place Place { get; set; } = null!;

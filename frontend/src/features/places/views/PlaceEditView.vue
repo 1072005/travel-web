@@ -49,7 +49,10 @@ async function submit() {
     await attempt(async () => {
       const saved = await save(result.data, base.value)
       if (!id && route.query.day)
-        await router.push({ path: '/', query: { day: route.query.day, add: saved.id } })
+        await router.push({
+          path: '/',
+          query: { day: route.query.day, add: saved.id, proposal: route.query.proposal },
+        })
       else await router.push('/places/' + saved.id)
       message.value = '景點已儲存'
     })

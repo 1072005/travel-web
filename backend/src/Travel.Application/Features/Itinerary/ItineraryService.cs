@@ -3,22 +3,22 @@ using System.Text.Json;
 using Travel.Domain.Entities;
 namespace Travel.Application;
 
-public record StopInput(Guid PlaceId, TimeOnly StartTime, TimeOnly EndTime, string Note);
+public record StopInput(Guid PlaceId, TimeOnly StartTime, TimeOnly EndTime, string Note, Guid? SlotId = null);
 public record DayInput(string Title, List<StopInput> Items);
-public record StopView(PlaceView Place, TimeOnly StartTime, TimeOnly EndTime, string Note);
+public record StopView(PlaceView Place, TimeOnly StartTime, TimeOnly EndTime, string Note, Guid SlotId);
 public record DayView(DateOnly LocalDate, string Title, string Version, DateTimeOffset UpdatedAt, StopView[] Items);
 public interface IDays
 {
     Task<List<ItineraryDay>> LoadAsync(DateOnly? date, CancellationToken ct);
     Task SaveAsync(ItineraryDay day, DayInput? input, Guid actor, bool create, string source, CancellationToken ct);
 }
-public class ItineraryService(IDays days, IAccounts accounts, PlaceService places, IPlaces requests)
+public class ItineraryService(IDays days, IAccounts accounts, PlaceService places, IPlaces requests, PlanningService plans)
 {
     public async Task<DayView[]> ListAsync(ClaimsPrincipal user, CancellationToken ct, DateOnly? date = null)
     {
         await places.ReadAsync(user);
         return (await days.LoadAsync(date, ct)).Select(d => new DayView(d.LocalDate, d.Title, Convert.ToBase64String(d.RowVersion), d.UpdatedAt,
-        d.Items.Where(i => i.Place.DeletedAt == null).OrderBy(i => i.SortOrder).Select(i => new StopView(places.Visible(i.Place, i.EditorId, i.EditedAt), i.StartTime, i.EndTime, i.Note)).ToArray())).ToArray();
+        d.Items.Where(i => i.Place.DeletedAt == null).OrderBy(i => i.SortOrder).Select(i => new StopView(places.Visible(i.Place, i.EditorId, i.EditedAt), i.StartTime, i.EndTime, i.Note, i.Id)).ToArray())).ToArray();
     }
     public async Task EditStopAsync(ClaimsPrincipal user, DateOnly date, string version, int? number,
         Guid? placeId, TimeOnly? start, TimeOnly? end, string? note, string? title, string? requestId, CancellationToken ct)
@@ -31,21 +31,26 @@ public class ItineraryService(IDays days, IAccounts accounts, PlaceService place
             if (string.IsNullOrWhiteSpace(requestId) || requestId.Length > 100) throw new Fault(400, "請提供 request_id");
             hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
                 JsonSerializer.SerializeToUtf8Bytes(new { date, placeId, start, end, note, title })));
-            if (await requests.ReplayAsync(actor.Id, requestId, ct) is { } previous)
+            if (await requests.ReplayAsync(actor.Id, requestId, ct) is { ToolName: not "propose_slot_option" } previous)
             {
                 if (previous.ToolName != tool || previous.PayloadHash != hash) throw new Fault(409, "request_id 已用於不同資料");
                 return;
             }
         }
         var current = (await ListAsync(user, ct, date)).SingleOrDefault();
+        if (number == null && current?.Items.FirstOrDefault(i => i.StartTime == start && i.EndTime == end) is {} same)
+        {
+            await plans.ChangeAsync(user, date, new("propose", same.SlotId, PlaceId: placeId, Note: note, RequestId: requestId), ct);
+            return;
+        }
         if (current != null && string.IsNullOrEmpty(version)) throw new Fault(428, "請先以 list_itinerary 取得版本");
         if (version != (current?.Version ?? "")) throw new Fault(412, "行程已變更，請重新查詢");
-        var items = current?.Items.Select(i => new StopInput(i.Place.Id, i.StartTime, i.EndTime, i.Note)).ToList() ?? [];
+        var items = current?.Items.Select(i => new StopInput(i.Place.Id, i.StartTime, i.EndTime, i.Note, i.SlotId)).ToList() ?? [];
         if (number is int n)
         {
             if (n < 1 || n > items.Count) throw new Fault(404, "沒有該站，請重新查詢");
             var old = items[n - 1];
-            items[n - 1] = new(placeId ?? old.PlaceId, start ?? old.StartTime, end ?? old.EndTime, note ?? old.Note);
+            items[n - 1] = new(placeId ?? old.PlaceId, start ?? old.StartTime, end ?? old.EndTime, note ?? old.Note, old.SlotId);
         }
         else
         {

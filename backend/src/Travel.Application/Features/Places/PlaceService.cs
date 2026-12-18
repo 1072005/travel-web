@@ -54,6 +54,7 @@ public class PlaceService(IPlaces store, IAccounts accounts, PlaceValidator vali
             if (string.IsNullOrEmpty(version)) throw new Fault(428, "缺少版本");
             if (version != Convert.ToBase64String(p.RowVersion)) throw new Fault(412, "景點已由其他人修改");
         }
+        if (action == "delete" && await store.InScheduleAsync(p.Id, ct)) throw new Fault(409, "景點正在行程或提案中，請先移除安排");
         var before = create ? null : JsonSerializer.Serialize(PlaceView.From(p));
         if (changes != null)
         {
