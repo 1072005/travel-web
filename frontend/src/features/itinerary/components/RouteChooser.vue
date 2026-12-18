@@ -322,13 +322,39 @@ const diff = computed(() =>
     position: fixed;
     top: auto;
     left: 10px;
-    bottom: 87px;
+    bottom: 126px;
     max-width: calc(100vw - 20px);
     max-height: 50vh;
     overflow: auto;
   }
-  .plan .map-panel:has(.changes) .quick-vote {
-    bottom: 149px;
+  .plan .chooser .changes:not([open]) {
+    bottom: 74px;
+    left: 68px;
+    max-width: calc(100vw - 125px);
+    min-height: 44px;
+    line-height: 26px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .changes summary {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .plan .map-panel .quick-vote {
+    position: static;
+    padding: 4px 7px;
+    font-size: 13px;
+    flex: none;
+  }
+  .plan .pin-card:has(.quick-vote) {
+    gap: 6px;
+  }
+  .plan .pin-card:has(.quick-vote) img {
+    width: 55px;
+  }
+  .plan .map-actions .overview {
+    min-height: 44px;
   }
   .plan .map-panel:has(.changes[open]) .quick-vote {
     display: none;

@@ -49,6 +49,14 @@ test('同時段提案、獨立選票、比較、重開及撤回', async ({ page 
       await page.locator('.choices').getByText('我的路線').click()
       await expect(page.locator('.changes')).toContainText('1 處不同')
       await expect(page.locator('.compare-pin')).toHaveCount(1)
+      if (width < 1000) {
+        const overview = page.getByRole('button', { name: '全覽' })
+        await overview.click()
+        await expect(page.locator('.pin-card .quick-vote')).toBeVisible()
+        const a = await overview.boundingBox(),
+          b = await page.locator('.changes').boundingBox()
+        expect(a!.x + a!.width).toBeLessThanOrEqual(b!.x)
+      }
       await page.locator('.changes summary').click()
       await page.getByText('結束比較').click()
       if (width < 1000) await page.getByText('返回行程').click()
