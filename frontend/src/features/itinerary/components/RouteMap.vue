@@ -352,11 +352,15 @@ onBeforeUnmount(() => {
         ><b class="block truncate">{{ selected.place.data.name }}</b
         ><span>{{ time(selected) }}</span></RouterLink
       >
-      <a :href="navigation([selected])" target="_blank" rel="noopener" aria-label="導航至這一站"
+      <slot /><a
+        :href="navigation([selected])"
+        target="_blank"
+        rel="noopener"
+        aria-label="導航至這一站"
         ><Navigation
       /></a>
     </div>
-    <slot />
+
     <div class="map-actions">
       <button v-if="points.length" class="overview" @click="fit">全覽</button>
       <p v-if="failed">底圖暫時無法載入</p>
