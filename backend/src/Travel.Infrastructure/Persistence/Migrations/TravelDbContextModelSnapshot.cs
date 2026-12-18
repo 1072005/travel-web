@@ -437,7 +437,9 @@ namespace Travel.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Travel.Domain.Entities.ItineraryItem", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("Creator")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<Guid>("DayId")
@@ -452,11 +454,18 @@ namespace Travel.Infrastructure.Persistence.Migrations
                     b.Property<TimeOnly>("EndTime")
                         .HasColumnType("time");
 
+                    b.Property<Guid?>("FinalId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("Note")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<Guid>("PlaceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("Revision")
+                        .IsConcurrencyToken()
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<int>("SortOrder")
@@ -638,6 +647,82 @@ namespace Travel.Infrastructure.Persistence.Migrations
                     b.HasIndex("PlaceId");
 
                     b.ToTable("PlaceImages");
+                });
+
+            modelBuilder.Entity("Travel.Domain.Entities.SlotMember", b =>
+                {
+                    b.Property<Guid>("SlotId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("Actor")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("Choice")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ChoiceVersion")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("PendingVote")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("Proposed")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("Skip")
+                        .HasColumnType("bit");
+
+                    b.Property<Guid?>("Vote")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("VoteVersion")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("SlotId", "Actor");
+
+                    b.HasIndex("SlotId", "Choice");
+
+                    b.HasIndex("SlotId", "Vote");
+
+                    b.ToTable("SlotMembers", (string)null);
+                });
+
+            modelBuilder.Entity("Travel.Domain.Entities.SlotOption", b =>
+                {
+                    b.Property<Guid>("SlotId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("Author")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.PrimitiveCollection<string>("Contributors")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTimeOffset>("Created")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Note")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid>("PlaceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("Version")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("SlotId", "Id");
+
+                    b.HasIndex("PlaceId");
+
+                    b.HasIndex("SlotId", "PlaceId")
+                        .IsUnique();
+
+                    b.ToTable("SlotOptions", (string)null);
                 });
 
             modelBuilder.Entity("Travel.Infrastructure.Identity.ApplicationUser", b =>
@@ -859,6 +944,42 @@ namespace Travel.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Travel.Domain.Entities.SlotMember", b =>
+                {
+                    b.HasOne("Travel.Domain.Entities.ItineraryItem", null)
+                        .WithMany("Members")
+                        .HasForeignKey("SlotId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Travel.Domain.Entities.SlotOption", null)
+                        .WithMany()
+                        .HasForeignKey("SlotId", "Choice")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Travel.Domain.Entities.SlotOption", null)
+                        .WithMany()
+                        .HasForeignKey("SlotId", "Vote")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("Travel.Domain.Entities.SlotOption", b =>
+                {
+                    b.HasOne("Travel.Domain.Entities.Place", "Place")
+                        .WithMany()
+                        .HasForeignKey("PlaceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Travel.Domain.Entities.ItineraryItem", null)
+                        .WithMany("Options")
+                        .HasForeignKey("SlotId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Place");
+                });
+
             modelBuilder.Entity("OpenIddict.EntityFrameworkCore.Models.OpenIddictEntityFrameworkCoreApplication", b =>
                 {
                     b.Navigation("Authorizations");
@@ -874,6 +995,13 @@ namespace Travel.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Travel.Domain.Entities.ItineraryDay", b =>
                 {
                     b.Navigation("Items");
+                });
+
+            modelBuilder.Entity("Travel.Domain.Entities.ItineraryItem", b =>
+                {
+                    b.Navigation("Members");
+
+                    b.Navigation("Options");
                 });
 
             modelBuilder.Entity("Travel.Domain.Entities.Place", b =>

@@ -18,6 +18,9 @@ import {
 import { useAuth } from '@/features/auth/stores/authStore'
 import { attempt, message } from '@/shared/api/http'
 import { loadDays, saveDay, move, time, photo, type Day, dateLabel } from '../api/days'
+import { usePlanning } from '../api/planning'
+import SlotCard from '../components/SlotCard.vue'
+import RouteChooser from '../components/RouteChooser.vue'
 import PeoplePanel from '../components/PeoplePanel.vue'
 import PortraitBadge from '../components/PortraitBadge.vue'
 import { board, rename, type Board } from '../api/companions'
@@ -38,13 +41,42 @@ const days = ref<Day[]>([]),
 const current = computed(
   () => days.value.find((d) => d.localDate === route.query.day) || days.value[0],
 )
+const { plan, slots, change, refresh, mode, compare, primary, secondary, focus, mapKey } =
+  usePlanning(current, days, saving)
+const hidden = ref('')
+watch([compare, mode], () => (hidden.value = ''))
+const routeStops = computed(
+  () =>
+    new globalThis.Map(
+      plan.value?.routes.find((r) => r.key === mode.value)?.stops.map((s) => [s.slotId, s]),
+    ),
+)
+const expanded = ref('')
+const currentPin = computed(() =>
+  primary.value.findIndex((s) => s.slotId === current.value?.items[active.value]?.slotId),
+)
+const activeSlot = computed(() => slots.value.get(primary.value[currentPin.value]?.slotId || ''))
+const pinOption = computed(() =>
+  activeSlot.value?.options.find((o) => o.place.id === primary.value[currentPin.value]?.place.id),
+)
+function preview(i: number, id?: string) {
+  const s = current.value!.items[i]
+  focus.value =
+    id || !primary.value.some((p) => p.slotId === s.slotId)
+      ? { slot: s.slotId!, id: id || s.slotId! }
+      : undefined
+  pick(i)
+}
+function showProposal(i: number) {
+  edit(current.value!, current.value!.items.length, undefined, current.value!.items[i].slotId)
+}
 const all = computed(() => days.value.flatMap((d) => d.items))
 const banner = computed(
   () =>
     all.value.find((s) => s.place.data.category === '景點' && photo(s.place)) ||
     all.value.find((s) => photo(s.place)),
 )
-const modal = ref<{ day: Day; index?: number; add?: string }>()
+const modal = ref<{ day: Day; index?: number; add?: string; proposal?: string }>()
 const tools = ref<HTMLDialogElement>(),
   tool = ref('')
 const last = computed(() => info.value.lastEdit)
@@ -69,9 +101,9 @@ function open(name: string) {
   drawer.value = false
   tools.value?.showModal()
 }
-function edit(day: Day, index?: number, add?: string) {
+function edit(day: Day, index?: number, add?: string, proposal?: string) {
   message.value = ''
-  modal.value = { day, index, add }
+  modal.value = { day, index, add, proposal }
   drawer.value = false
 }
 async function deleteDay(day: Day) {
@@ -130,6 +162,7 @@ async function load(date?: string, i = 0) {
       })
     active.value = Math.min(i, Math.max(0, (current.value?.items.length || 1) - 1))
     modal.value = undefined
+    if (date) await refresh()
   })
   loading.value = false
 }
@@ -142,6 +175,7 @@ async function reorder(i: number, by: number) {
     await load(d.localDate, i + by)
   })
   saving.value = false
+  await refresh()
 }
 function pick(i: number, fromMap = false) {
   active.value = i
@@ -166,7 +200,12 @@ onMounted(async () => {
     await router.replace({ path: '/', query: { day: current.value.localDate } })
   }
   if (route.query.add && current.value && auth.user) {
-    edit(current.value, current.value.items.length, String(route.query.add))
+    edit(
+      current.value,
+      current.value.items.length,
+      String(route.query.add),
+      String(route.query.proposal || ''),
+    )
     await router.replace({ path: '/', query: { day: current.value.localDate } })
   }
   if (!route.query.day && current.value?.items.length > 2) active.value = 2
@@ -292,22 +331,47 @@ onMounted(async () => {
             class="primary shrink-0"
             @click="edit(current, current.items.length)"
           >
-            <Plus />新增地點
+            <Plus />{{ current.items.length ? '新增時段' : '新增地點' }}
           </button>
           <RouterLink
             v-else
             class="primary shrink-0"
             :to="{ path: '/login', query: { day: current.localDate, intent: 'new' } }"
             title="登入後新增地點"
-            ><Plus />新增地點</RouterLink
+            ><Plus />{{ current.items.length ? '新增時段' : '新增地點' }}</RouterLink
           ><button class="mobile" @click="mapOpen = true"><Map />地圖</button>
         </div>
         <p v-if="!current.items.length" class="py-10 text-center">這天還沒有安排景點</p>
         <ol class="pt-4">
-          <li v-for="(stop, i) in current.items" :id="'stop-' + i" :key="i" class="row">
+          <li
+            v-for="(stop, i) in current.items"
+            :id="'stop-' + i"
+            :key="stop.slotId || i"
+            class="row"
+          >
             <span class="number">{{ i + 1 }}</span>
-            <div class="entry" :class="{ active: i === active }">
-              <button class="stop-main" :aria-pressed="i === active" @click="pick(i)">
+            <SlotCard
+              v-if="
+                stop.slotId &&
+                slots.has(stop.slotId) &&
+                (slots.get(stop.slotId)!.options.length > 1 ||
+                  slots.get(stop.slotId)!.finalId ||
+                  slots.get(stop.slotId)!.pendingVote ||
+                  expanded === stop.slotId)
+              "
+              v-bind="{ slot: slots.get(stop.slotId)! }"
+              :route-id="routeStops.get(stop.slotId)?.candidateId"
+              :source="routeStops.get(stop.slotId)?.source"
+              :busy="saving"
+              :people="info.people"
+              :date="current.localDate"
+              @preview="preview(i, $event)"
+              @close="expanded = ''"
+              @change="change"
+              @add="showProposal(i)"
+            />
+            <div v-else class="entry" :class="{ active: i === active }">
+              <button class="stop-main" :aria-pressed="i === active" @click="preview(i)">
                 <img
                   v-if="photo(stop.place)"
                   :src="photo(stop.place)"
@@ -315,7 +379,14 @@ onMounted(async () => {
                 />
                 <div v-else class="placeholder"><MapPin /></div>
                 <div class="min-w-0 grow">
-                  <small>{{ time(stop) }}</small>
+                  <small
+                    >{{ time(stop) }}
+                    <template v-if="plan && stop.slotId && !routeStops.has(stop.slotId)"
+                      >· 跳過</template
+                    ><template v-else-if="stop.slotId && slots.get(stop.slotId)?.options[0]?.votes">
+                      · {{ slots.get(stop.slotId)?.options[0].votes }} 票</template
+                    ></small
+                  >
                   <h2 class="truncate">{{ stop.place.data.name }}</h2>
                   <p class="truncate">
                     {{ stop.note || stop.place.data.description || stop.place.data.address }}
@@ -323,6 +394,14 @@ onMounted(async () => {
                 </div>
               </button>
               <div class="controls">
+                <button
+                  class="offer"
+                  v-if="auth.user && stop.slotId"
+                  :aria-label="'第 ' + (i + 1) + ' 站提議其他景點'"
+                  @click="expanded = stop.slotId"
+                >
+                  <Plus />提案
+                </button>
                 <PortraitBadge
                   v-if="byEditor(stop.place.editor)"
                   :member="byEditor(stop.place.editor)!"
@@ -379,14 +458,47 @@ onMounted(async () => {
       <button class="mobile back" @click="mapOpen = false"><List />返回行程</button>
       <RouteMap
         v-if="current"
-        :key="current.localDate + current.version"
-        :active="active"
-        :items="current.items"
+        :key="mapKey + hidden"
+        :active="currentPin"
+        :items="hidden === 'main' ? [] : primary"
+        :comparison="hidden === 'second' ? [] : secondary"
         :google-key="googleKey"
-        @pick="pick($event, true)"
+        @pick="
+          pick(
+            current.items.findIndex((s) => s.slotId === primary[$event].slotId),
+            true,
+          )
+        "
+        ><button
+          class="mobile quick-vote"
+          v-if="hidden !== 'main' && auth.user && activeSlot && pinOption && !activeSlot.finalId"
+          :disabled="saving"
+          @click="
+            change({
+              action: 'vote',
+              slotId: activeSlot.id,
+              candidateId: activeSlot.myVote === pinOption.id ? null : pinOption.id,
+              version: activeSlot.voteVersion,
+            })
+          "
+        >
+          {{ activeSlot.myVote === pinOption.id ? '收回' : '投票' }} · {{ pinOption.votes }}
+        </button></RouteMap
+      >
+      <RouteChooser
+        v-if="plan"
+        :plan="plan"
+        :people="info.people"
+        v-model:mode="mode"
+        v-model:compare="compare"
+        v-model:hidden="hidden"
+        :temporary="!!focus"
+        @reset="focus = undefined"
       />
     </section>
-    <DayEditor
+    <button v-if="message && !modal" class="plan-error" role="alert" @click="message = ''">
+      {{ message }} ×</button
+    ><DayEditor
       v-if="modal"
       :dates="days.map((d) => d.localDate)"
       v-bind="modal"

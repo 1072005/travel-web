@@ -3,17 +3,25 @@ import { ref, onMounted } from 'vue'
 import { X } from '@lucide/vue'
 import { list, get } from '@/features/places/api/placeApi'
 import type { Place } from '@/features/places/schemas/placeSchema'
-import { attempt, message, code } from '@/shared/api/http'
+import { http, attempt, message, code } from '@/shared/api/http'
 import { saveDay, type Day } from '../api/days'
-const props = defineProps<{ day: Day; dates: string[]; index?: number; add?: string }>()
+const props = defineProps<{
+  day: Day
+  dates: string[]
+  index?: number
+  add?: string
+  proposal?: string
+}>()
 const emit = defineEmits<{ close: []; done: [date: string, index: number] }>()
 const dialog = ref<HTMLDialogElement>(),
   busy = ref(false)
 const item = props.index === undefined ? undefined : props.day.items[props.index]
+const target = props.day.items.find((s) => s.slotId && s.slotId === props.proposal)
+const requestId = crypto.randomUUID()
 const title = ref(props.day.title),
   date = ref(props.day.localDate),
-  start = ref(item?.startTime.slice(0, 5) || '09:00'),
-  end = ref(item?.endTime.slice(0, 5) || '10:00'),
+  start = ref(target?.startTime.slice(0, 5) || item?.startTime.slice(0, 5) || '09:00'),
+  end = ref(target?.endTime.slice(0, 5) || item?.endTime.slice(0, 5) || '10:00'),
   note = ref(item?.note || '')
 const matches = ref<Place[]>([]),
   chosen = ref<Place | undefined>(item?.place),
@@ -53,7 +61,49 @@ async function submit(remove = false) {
         message.value = '請選擇景點並確認結束時間晚於開始時間'
         return
       }
+      let match = items.find(
+        (s) =>
+          s !== item &&
+          s.startTime.slice(0, 5) === start.value &&
+          s.endTime.slice(0, 5) === end.value,
+      )
+      if (!item && !match) {
+        const overlap = items.find(
+          (s) => s.startTime.slice(0, 5) < end.value && s.endTime.slice(0, 5) > start.value,
+        )
+        if (
+          overlap &&
+          confirm(
+            '與 ' +
+              overlap.startTime.slice(0, 5) +
+              ' – ' +
+              overlap.endTime.slice(0, 5) +
+              ' 重疊。按確定加入該時段，取消則另開時段。',
+          )
+        )
+          match = overlap
+      }
+      if (match?.slotId) {
+        if (item) {
+          message.value = '已有同時段，請直接在該時段新增提案'
+          return
+        }
+        busy.value = true
+        await attempt(async () => {
+          await http.post('planning/' + date.value, {
+            action: 'propose',
+            slotId: match!.slotId,
+            placeId: chosen.value!.id,
+            note: note.value,
+            requestId,
+          })
+          emit('done', date.value, items.indexOf(match!))
+        })
+        busy.value = false
+        return
+      }
       const stop = {
+        slotId: item?.slotId,
         place: chosen.value,
         note: note.value,
         startTime: start.value,
@@ -87,7 +137,9 @@ async function submit(remove = false) {
                 : '新增日期'
               : item
                 ? '編輯這一站'
-                : '加入行程'
+                : proposal
+                  ? '新增提案'
+                  : '加入行程'
           }}
         </h2>
         <button type="button" aria-label="關閉視窗" @click="emit('close')"><X /></button>
@@ -130,13 +182,15 @@ async function submit(remove = false) {
               {{ place.data.name }}
             </button>
           </div>
-          <RouterLink class="text-blue-700" :to="{ path: '/places/new', query: { day: date } }"
+          <RouterLink
+            class="text-blue-700"
+            :to="{ path: '/places/new', query: { day: date, proposal } }"
             >＋ 建立新景點</RouterLink
           >
         </template>
         <div class="grid grid-cols-2 gap-2">
-          <label>開始時間<input v-model="start" type="time" required /></label
-          ><label>結束時間<input v-model="end" type="time" required /></label>
+          <label>開始時間<input v-model="start" :disabled="!!target" type="time" required /></label
+          ><label>結束時間<input v-model="end" :disabled="!!target" type="time" required /></label>
         </div>
         <label>交通與備註<input v-model="note" maxlength="500" /></label>
         <RouterLink v-if="chosen" class="text-blue-700" :to="'/places/' + chosen.id + '/edit'"
@@ -150,8 +204,8 @@ async function submit(remove = false) {
         </button>
       </p>
       <div class="flex justify-between">
-        <button class="primary" :disabled="busy">儲存行程</button
-        ><button
+        <button class="primary" :disabled="busy">
+          {{ proposal ? '送出提案' : '儲存行程' }}</button><button
           v-if="item || (index === undefined && day.version)"
           type="button"
           class="text-red-700"

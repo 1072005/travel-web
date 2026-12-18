@@ -188,3 +188,7 @@ README.md
 ~~~
 
 ProfileView.vue 經 authStore、AuthController、IAccounts 修改 Identity 的 DisplayName，不改登入識別、OAuth 主體和歷史別名。
+
+## 多人行程
+
+網站與 MCP 共用 PlanningService。規劃寫入依日期取得 SQL Server 更新鎖，再檢查提案、票、個人選擇或時段版本。票數只計入啟用帳號。票選以定案優先，其餘依票數、建立時間與 ID 排序。原安排並列第一時沿用。個人未指定時採用原安排。地圖和導航採相同站序。頁面每八秒重新讀取當日規劃，背景分頁暫停，編輯對話框保留草稿。

@@ -1,7 +1,13 @@
 import { http } from '@/shared/api/http'
 import type { Place } from '@/features/places/schemas/placeSchema'
 import { image } from '@/features/places/api/placeApi'
-export type Stop = { place: Place; startTime: string; endTime: string; note: string }
+export type Stop = {
+  slotId?: string
+  place: Place
+  startTime: string
+  endTime: string
+  note: string
+}
 export type Day = {
   localDate: string
   title: string
@@ -31,6 +37,7 @@ export const saveDay = (day: Day, remove = false) => {
         {
           title: day.title,
           items: day.items.map((s) => ({
+            slotId: s.slotId,
             placeId: s.place.id,
             startTime: s.startTime.slice(0, 5) + ':00',
             endTime: s.endTime.slice(0, 5) + ':00',
@@ -46,8 +53,8 @@ export function move(day: Day, index: number, by: number) {
   if (!items[next]) return day
   const a = items[index],
     b = items[next]
-  items[index] = { ...a, place: b.place, note: b.note }
-  items[next] = { ...b, place: a.place, note: a.note }
+  items[index] = { ...b, startTime: a.startTime, endTime: a.endTime }
+  items[next] = { ...a, startTime: b.startTime, endTime: b.endTime }
   return { ...day, items }
 }
 export const hasPoint = (s: Stop) => s.place.data.latitude != null && s.place.data.longitude != null

@@ -630,7 +630,10 @@
   font-weight: 600;
   color: var(--color-action);
 }
-.plan .day-action svg { width: 18px; height: 18px; }
+.plan .day-action svg {
+  width: 18px;
+  height: 18px;
+}
 .plan .delete-day {
   margin-top: 10px;
   width: 100%;
@@ -639,4 +642,6 @@
   border: 1px solid #f0d2d2;
   border-radius: 10px;
 }
-.plan .delete-day:hover { background: #fff4f4; }
+.plan .delete-day:hover {
+  background: #fff4f4;
+}

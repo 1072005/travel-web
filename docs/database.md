@@ -22,3 +22,7 @@ DailyRoute migration 新增 Days、ItineraryItems。日期唯一，Days.RowVersi
 在 backend 使用 Development 環境和獨立資料庫執行 `dotnet tool restore`。新增遷移使用 `dotnet ef migrations add Name -p src/Travel.Infrastructure -s src/Travel.Api -o Persistence/Migrations`。檢查 `dotnet ef migrations script --idempotent -p src/Travel.Infrastructure -s src/Travel.Api`，備份後再套用。正式服務啟動不會自動更新結構。
 
 回滾先停止舊環境的寫入，切到前一版程式與相符的備份。設定新的 COMPOSE_PROJECT_NAME、未占用的 HTTPS_PORT、同一環境的秘密及證書，先 docker compose build，再執行 `powershell -File deploy/scripts/restore.ps1 -Source D:\TravelBackup\日期`。僅在全新 volumes、相同 SQL Server 資料檔路徑執行，禁止覆寫已有資料庫。核對登入、圖片雜湊、景點數和編輯，確認後才切回流量。備份點之後的寫入需另行復原，保留舊 volumes。
+
+## 多人行程升級
+
+SharedSlots 保留 ItineraryItems.Id 作為時段和原安排的識別碼。SlotOptions 每時段每景點一筆，SlotMembers 每時段每帳號一筆。ConfirmMovedSlots 保存共同提案者和調整時間前待確認的票。舊資料不推測作者、不預投票。部署前製作並驗證完整備份。從副本核對原站 ID、日期、景點、起訖、排序和備註。回復時使用相符程式與備份，直接降版會遺失協作資料。

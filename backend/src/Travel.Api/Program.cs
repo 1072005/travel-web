@@ -38,6 +38,13 @@ services.AddRateLimiter(o =>
     o.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(c => HttpMethods.IsGet(c.Request.Method) ? RateLimitPartition.GetNoLimiter("read") : RateLimitPartition.GetFixedWindowLimiter((c.Connection.RemoteIpAddress?.ToString() ?? "local") + c.Request.Path.StartsWithSegments("/api/v1/auth/login"), _ => new FixedWindowRateLimiterOptions { PermitLimit = c.Request.Path.StartsWithSegments("/api/v1/auth/login") ? 25 : 180, Window = TimeSpan.FromMinutes(1) }));
 });
 services.AddScoped<IDays, Days>();
+services.AddScoped<IPlanningStore, Days>();
+services.AddScoped<PlanningService>();
+services.AddHttpClient<Travel.Api.RouteEstimates>(client => {
+    client.BaseAddress = new Uri("https://router.project-osrm.org/");
+    client.Timeout = TimeSpan.FromSeconds(6);
+    client.DefaultRequestHeaders.UserAgent.ParseAdd("TravelPlanner/1.0");
+}).RemoveAllLoggers().ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
 services.AddScoped<ItineraryService>();
 services.AddScoped<IPlaces, Places>(); services.AddScoped<PlaceService>(); services.AddScoped<PlaceValidator>();
 services.AddSingleton(new Access(config.GetValue<bool>("Private"), config.GetValue<DateTimeOffset>("DemoDataThrough")));
@@ -116,6 +123,6 @@ app.MapControllers();
 app.MapGet("/health", async (TravelDbContext db) => await db.Database.CanConnectAsync() ? Results.Ok() : Results.StatusCode(503));
 app.MapMcp("/mcp");
 foreach (var path in new[] { "/.well-known/oauth-protected-resource", "/.well-known/oauth-protected-resource/mcp" })
-    app.MapGet(path, () => new { resource = issuer + "/mcp", authorization_servers = new[] { new Uri(issuer).AbsoluteUri }, scopes_supported = new[] { "places.read", "places.write", "itinerary.write" } });
+    app.MapGet(path, () => new { resource = issuer + "/mcp", authorization_servers = new[] { new Uri(issuer).AbsoluteUri }, scopes_supported = new[] { "places.read", "places.write", "itinerary.write", "itinerary.vote", "itinerary.manage" } });
 app.Run();
 public partial class Program { }

@@ -6,7 +6,7 @@ using Travel.Application;
 
 namespace Travel.Api.Mcp.Tools;
 
-public record ScheduledStop(int Number, Guid PlaceId, string Name, string StartTime, string EndTime, string Note);
+public record ScheduledStop(int Number, Guid SlotId, Guid PlaceId, string Name, string StartTime, string EndTime, string Note);
 public record Schedule(string Date, string Title, string Version, ScheduledStop[] Items);
 public record ScheduleResult(int Code, Schedule[] Days, string? Error = null);
 
@@ -36,7 +36,7 @@ public class ItineraryTools(ItineraryService service, IHttpContextAccessor conte
             if (write != null) await write(day ?? throw new Fault(400, "請提供日期"));
             var days = await service.ListAsync(user, ct, day);
             return new(200, days.Select(d => new Schedule(d.LocalDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-                d.Title, d.Version, d.Items.Select((s, i) => new ScheduledStop(i + 1, s.Place.Id, s.Place.Data.Name,
+                d.Title, d.Version, d.Items.Select((s, i) => new ScheduledStop(i + 1, s.SlotId, s.Place.Id, s.Place.Data.Name,
                     s.StartTime.ToString("HH:mm", CultureInfo.InvariantCulture), s.EndTime.ToString("HH:mm", CultureInfo.InvariantCulture), s.Note)).ToArray())).ToArray());
         }
         catch (Fault e) { return new(e.Code, [], e.Message); }
@@ -47,7 +47,7 @@ public class ItineraryTools(ItineraryService service, IHttpContextAccessor conte
     public Task<ScheduleResult> ListAsync(CancellationToken ct, string? date = null) => Run(date, ct);
 
     [McpServerTool(Name = "add_itinerary_item", UseStructuredContent = true)]
-    [Description("在每日行程加入一站。日期 YYYY-MM-DD，時間 HH:mm。先查 list_itinerary，已有日期必填最新 expected_version，新日期可省略版本。使用 list_places 查得的 place_id。每站用唯一 request_id，重試沿用。成功後使用回傳的新版本，遇到 412 重新查詢。")]
+    [Description("在每日行程加入一站。相同時段加入候選，用 list_slot_options 查看。日期 YYYY-MM-DD，時間 HH:mm。先查 list_itinerary，已有日期必填最新 expected_version，新日期可省略版本。使用 list_places 查得的 place_id。每站用唯一 request_id，重試沿用。成功後使用回傳的新版本，遇到 412 重新查詢。")]
     public Task<ScheduleResult> AddAsync(string date, Guid place_id, string start_time, string end_time,
         string request_id, CancellationToken ct, string expected_version = "", string note = "", string? title = null) =>
         Run(date, ct, d => service.EditStopAsync(context.HttpContext!.User, d, expected_version, null,

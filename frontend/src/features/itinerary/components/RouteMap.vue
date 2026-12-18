@@ -5,7 +5,12 @@ import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { Search, Navigation, Route, MapPin } from '@lucide/vue'
 import { point, hasPoint, photo, time, navigation, type Stop } from '../api/days'
-const props = defineProps<{ items: Stop[]; active: number; googleKey: string }>()
+const props = defineProps<{
+  comparison: Stop[]
+  items: Stop[]
+  active: number
+  googleKey: string
+}>()
 const emit = defineEmits<{ pick: [index: number] }>()
 const host = ref<HTMLDivElement>(),
   query = ref(''),
@@ -107,23 +112,29 @@ function pin(index: number) {
   return div
 }
 const path = points.value.map((p) => p.pos)
+const other = props.comparison.flatMap((s, i) =>
+  hasPoint(s) ? [{ pos: point(s), label: String(i + 1), title: s.place.data.name }] : [],
+)
+const separate = other.filter((p) => !path.some((t) => t.lat === p.pos.lat && t.lng === p.pos.lng))
+const alt = other.map((p) => p.pos)
+const both = path.concat(alt)
 function fit() {
-  if (!host.value?.clientWidth || !path.length) return
+  if (!host.value?.clientWidth || !both.length) return
   if (map) {
     map.invalidateSize({ pan: false, animate: false })
-    if (path.length > 1)
-      map.fitBounds(L.latLngBounds(path), {
+    if (both.length > 1)
+      map.fitBounds(L.latLngBounds(both), {
         paddingTopLeft: [46, 200],
         paddingBottomRight: [46, 135],
         maxZoom: 15,
         animate: false,
       })
-    else map.setView(path[0], 15)
+    else map.setView(both[0], 15)
   } else if (gm) {
     const bounds = new google.maps.LatLngBounds()
-    path.forEach((p) => bounds.extend(p))
-    if (path.length > 1) gm.fitBounds(bounds, { top: 200, left: 46, right: 46, bottom: 125 })
-    else gm.setCenter(path[0])
+    both.forEach((p) => bounds.extend(p))
+    if (both.length > 1) gm.fitBounds(bounds, { top: 200, left: 46, right: 46, bottom: 125 })
+    else gm.setCenter(both[0])
   }
   requestAnimationFrame(position)
 }
@@ -147,6 +158,19 @@ function leaflet() {
     if (!loaded) failed.value = true
   })
   fit()
+  if (alt.length) {
+    L.polyline(alt, { color: '#e66008', weight: 6, dashArray: '8 8' }).addTo(map)
+    for (const { pos, label, title } of separate)
+      L.marker(pos, {
+        title,
+        icon: L.divIcon({
+          className: 'compare-pin',
+          html: label,
+          iconSize: [24, 24],
+          iconAnchor: [12, 0],
+        }),
+      }).addTo(map)
+  }
   route = L.polyline(path, { color: '#1658ff', weight: 4, opacity: 0.93 }).addTo(map)
   for (const { pos, index } of points.value) {
     const icon = L.divIcon({
@@ -188,7 +212,29 @@ async function googleMap() {
     const marker = new google.maps.marker.AdvancedMarkerElement({ position: pos, map: gm })
     marker.append(pin(index))
   }
-  if (path.length > 1) gm.fitBounds(bounds, { top: 170, left: 45, right: 45, bottom: 115 })
+  if (both.length > 1) gm.fitBounds(bounds, { top: 170, left: 45, right: 45, bottom: 115 })
+  if (alt.length) {
+    new google.maps.Polyline({
+      map: gm,
+      path: alt,
+      strokeOpacity: 0,
+      icons: [
+        {
+          icon: { path: 'M 0,-1 0,1', strokeOpacity: 1, strokeColor: '#e66008', scale: 4 },
+          offset: '0',
+          repeat: '16px',
+        },
+      ],
+    })
+    for (const { pos, label, title } of separate) {
+      const el = document.createElement('div')
+      el.className = 'compare-pin'
+      el.textContent = label
+      el.style.transform = 'translateY(100%)'
+      new google.maps.marker.AdvancedMarkerElement({ position: pos, title, map: gm }).append(el)
+    }
+    fit()
+  }
   gline = new google.maps.Polyline({ map: gm, path, strokeColor: '#1658ff', strokeWeight: 4 })
   resize = new ResizeObserver(fit)
   resize.observe(host.value)
@@ -310,6 +356,7 @@ onBeforeUnmount(() => {
         ><Navigation
       /></a>
     </div>
+    <slot />
     <div class="map-actions">
       <button v-if="points.length" class="overview" @click="fit">全覽</button>
       <p v-if="failed">底圖暫時無法載入</p>
