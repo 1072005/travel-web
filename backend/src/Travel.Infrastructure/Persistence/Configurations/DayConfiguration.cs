@@ -7,6 +7,7 @@ public class DayConfiguration : IEntityTypeConfiguration<ItineraryDay>, IEntityT
 {
     public void Configure(EntityTypeBuilder<ItineraryDay> b)
     {
+        b.HasOne(d => d.Hotel).WithMany().HasForeignKey(d => d.HotelId).OnDelete(DeleteBehavior.Restrict);
         b.HasIndex(d => d.LocalDate).IsUnique(); b.Property(d => d.RowVersion).IsRowVersion();
         b.HasMany(d => d.Items).WithOne().HasForeignKey(i => i.DayId);
     }

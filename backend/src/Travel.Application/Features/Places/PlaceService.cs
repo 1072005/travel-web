@@ -68,6 +68,8 @@ public class PlaceService(IPlaces store, IAccounts accounts, PlaceValidator vali
             try { input = values.Deserialize<PlaceInput>(Json)!; } catch (JsonException) { throw new Fault(400, "欄位格式錯誤"); }
             var result = validator.Validate(input);
             if (!result.IsValid) throw new Fault(400, "請檢查欄位 " + result.Errors[0].PropertyName);
+            if (!create && (input.Latitude == null || input.Longitude == null) && await store.IsHotelAsync(p.Id, ct))
+                throw new Fault(409, "此地點已設為每日旅館，請保留座標或先取消旅館設定");
             input.Apply(p);
         }
         image?.Invoke(p, actor.Id);

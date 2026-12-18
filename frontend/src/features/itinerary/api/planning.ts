@@ -1,7 +1,7 @@
 import { http, attempt } from '@/shared/api/http'
 import { computed, ref, watch, onMounted, onUnmounted, type Ref } from 'vue'
 import { useRoute } from 'vue-router'
-import { loadDays, type Stop, type Day } from './days'
+import { roundTrip, loadDays, type Stop, type Day } from './days'
 export type Proposal = {
   id: string
   version: string
@@ -33,6 +33,7 @@ export type Slot = {
 }
 export type Plan = {
   date: string
+  hotel?: Day['hotel']
   version: string
   me: string | null
   slots: Slot[]
@@ -63,7 +64,10 @@ export function usePlanning(current: Ref<Day | undefined>, days: Ref<Day[]>, sav
     timer: number
   async function apply(data: Plan, n: number) {
     if (n !== seq || data.date !== current.value?.localDate) return
-    if (data.version !== current.value.version) {
+    if (
+      data.version !== current.value.version ||
+      data.hotel?.version !== current.value.hotel?.version
+    ) {
       const result = await loadDays()
       if (n !== seq) return
       days.value = result.days
@@ -141,13 +145,22 @@ export function usePlanning(current: Ref<Day | undefined>, days: Ref<Day[]>, sav
         : []
     })
   }
-  const primary = computed(() => path(mode.value, true)),
-    secondary = computed(() => path(compare.value))
+  const primary = computed(() => roundTrip(path(mode.value, true), current.value?.hotel)),
+    secondary = computed(() =>
+      compare.value ? roundTrip(path(compare.value), current.value?.hotel) : [],
+    )
   const mapKey = computed(() =>
     JSON.stringify([
       current.value?.localDate,
+      current.value?.hotel?.id,
       ...[primary.value, secondary.value].map((list) =>
-        list.map((s) => [s.slotId, s.place.id, s.place.data.latitude, s.place.data.longitude]),
+        list.map((s) => [
+          s.hotelLeg,
+          s.slotId,
+          s.place.id,
+          s.place.data.latitude,
+          s.place.data.longitude,
+        ]),
       ),
     ]),
   )

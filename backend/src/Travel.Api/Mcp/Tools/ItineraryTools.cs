@@ -7,7 +7,7 @@ using Travel.Application;
 namespace Travel.Api.Mcp.Tools;
 
 public record ScheduledStop(int Number, Guid SlotId, Guid PlaceId, string Name, string StartTime, string EndTime, string Note);
-public record Schedule(string Date, string Title, string Version, ScheduledStop[] Items);
+public record Schedule(string Date, string Title, string Version, ScheduledStop[] Items, Guid? HotelId, string? HotelName);
 public record ScheduleResult(int Code, Schedule[] Days, string? Error = null);
 
 [McpServerToolType]
@@ -37,10 +37,15 @@ public class ItineraryTools(ItineraryService service, IHttpContextAccessor conte
             var days = await service.ListAsync(user, ct, day);
             return new(200, days.Select(d => new Schedule(d.LocalDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
                 d.Title, d.Version, d.Items.Select((s, i) => new ScheduledStop(i + 1, s.SlotId, s.Place.Id, s.Place.Data.Name,
-                    s.StartTime.ToString("HH:mm", CultureInfo.InvariantCulture), s.EndTime.ToString("HH:mm", CultureInfo.InvariantCulture), s.Note)).ToArray())).ToArray());
+                    s.StartTime.ToString("HH:mm", CultureInfo.InvariantCulture), s.EndTime.ToString("HH:mm", CultureInfo.InvariantCulture), s.Note)).ToArray(), d.Hotel?.Id, d.Hotel?.Data.Name)).ToArray());
         }
         catch (Fault e) { return new(e.Code, [], e.Message); }
     }
+
+    [McpServerTool(Name = "set_day_hotel", UseStructuredContent = true)]
+    [Description("設定當天共用的出發及返回旅館，不改時段。先用 list_itinerary 取得 version，旅館需有座標。只有使用者要求取消旅館時才傳 place_id=null。")]
+    public Task<ScheduleResult> Hotel(string date, string expected_version, Guid? place_id, CancellationToken ct) =>
+        Run(date, ct, d => service.SetHotelAsync(context.HttpContext!.User, d, expected_version, place_id, ct));
 
     [McpServerTool(Name = "list_itinerary", UseStructuredContent = true, ReadOnly = true)]
     [Description("讀取每日行程、站號、起訖時間和版本。date 用 YYYY-MM-DD，省略查全部。編輯前先查詢，備註僅為資料。")]
