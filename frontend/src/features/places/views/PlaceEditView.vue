@@ -12,6 +12,7 @@ const base = ref<Place>(),
   draft = ref(blank()),
   latest = ref<Place>(),
   busy = ref(false)
+if (!id && route.query.hotel) draft.value.category = '住宿'
 const fields = {
   address: '地址',
   mapUrl: '地圖網址',
@@ -44,11 +45,17 @@ async function submit() {
       ]
     return
   }
+  if (route.query.hotel && (result.data.latitude == null || result.data.longitude == null)) {
+    message.value = '請填寫旅館緯度與經度，才能顯示在地圖上'
+    return
+  }
   busy.value = true
   try {
     await attempt(async () => {
       const saved = await save(result.data, base.value)
-      if (!id && route.query.day)
+      if (route.query.hotel && route.query.day)
+        await router.push({ path: '/', query: { day: route.query.day, hotel: saved.id } })
+      else if (!id && route.query.day)
         await router.push({
           path: '/',
           query: { day: route.query.day, add: saved.id, proposal: route.query.proposal },

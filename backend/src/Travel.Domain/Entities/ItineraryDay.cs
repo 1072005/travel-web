@@ -3,6 +3,8 @@ namespace Travel.Domain.Entities;
 public class ItineraryDay
 {
     public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid? HotelId { get; set; }
+    public Place? Hotel { get; set; }
     public DateOnly LocalDate { get; set; }
     public string Title { get; set; } = "";
     public DateTimeOffset UpdatedAt { get; set; }

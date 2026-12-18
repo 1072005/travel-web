@@ -3,21 +3,18 @@ using Travel.Application;
 
 namespace Travel.Api;
 
-public record Leg(int From, int To, int GapMinutes, double? Km = null, int? Minutes = null)
+public record Leg(int From, int To, int? GapMinutes, double? Km = null, int? Minutes = null)
 {
-    public bool? TooShort => Minutes.HasValue ? Minutes > GapMinutes : null;
+    public bool? TooShort => Minutes.HasValue && GapMinutes.HasValue ? Minutes > GapMinutes : null;
 }
 public record Estimate(string Source, Leg[] Legs, double? Km = null, int? Minutes = null);
 public class RouteEstimates(HttpClient client)
 {
     public async Task<Estimate> Calculate(Plan plan, PlanRoute route, bool driving, CancellationToken ct)
     {
-        var stops = route.Stops.Select(i => {
-            var s = plan.Slots.Single(s => s.Id == i.SlotId);
-            return (s.Start, s.End, Place: s.Options.Single(o => o.Id == i.CandidateId).Place.Data);
-        }).ToArray();
+        var stops = plan.Waypoints(route).Select(s => (s.Start, s.End, Place: s.Place.Data)).ToArray();
         var legs = stops.Skip(1).Select((s, i) => new Leg(i + 1, i + 2,
-            (int)(s.Start.ToTimeSpan() - stops[i].End.ToTimeSpan()).TotalMinutes)).ToArray();
+            s.Start is TimeOnly start && stops[i].End is TimeOnly end ? (int)(start.ToTimeSpan() - end.ToTimeSpan()).TotalMinutes : null)).ToArray();
         if (!driving || legs.Length == 0) return new("未計算", legs);
         if (stops.Any(s => s.Place.Latitude == null || s.Place.Longitude == null)) return new("缺少座標", legs);
         var points = string.Join(";", stops.Select(s => FormattableString.Invariant($"{s.Place.Longitude},{s.Place.Latitude}")));

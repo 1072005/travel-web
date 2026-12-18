@@ -8,6 +8,7 @@ public class Days(TravelDbContext db) : IDays, IPlanningStore
 {
     public Task<List<ItineraryDay>> LoadAsync(DateOnly? date, CancellationToken ct) => db.Days
         .Where(d => date == null || d.LocalDate == date).OrderBy(d => d.LocalDate)
+        .Include(d => d.Hotel).ThenInclude(h => h!.Images)
         .Include(d => d.Items).ThenInclude(i => i.Place).ThenInclude(p => p.Images)
         .Include(d => d.Items).ThenInclude(i => i.Options).ThenInclude(o => o.Place).ThenInclude(p => p.Images)
         .Include(d => d.Items).ThenInclude(i => i.Members).AsSplitQuery().ToListAsync(ct);

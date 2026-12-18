@@ -410,6 +410,9 @@ namespace Travel.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid?>("HotelId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<DateOnly>("LocalDate")
                         .HasColumnType("date");
 
@@ -427,6 +430,8 @@ namespace Travel.Infrastructure.Persistence.Migrations
                         .HasColumnType("datetimeoffset");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("HotelId");
 
                     b.HasIndex("LocalDate")
                         .IsUnique();
@@ -901,6 +906,16 @@ namespace Travel.Infrastructure.Persistence.Migrations
                     b.Navigation("Application");
 
                     b.Navigation("Authorization");
+                });
+
+            modelBuilder.Entity("Travel.Domain.Entities.ItineraryDay", b =>
+                {
+                    b.HasOne("Travel.Domain.Entities.Place", "Hotel")
+                        .WithMany()
+                        .HasForeignKey("HotelId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Hotel");
                 });
 
             modelBuilder.Entity("Travel.Domain.Entities.ItineraryItem", b =>

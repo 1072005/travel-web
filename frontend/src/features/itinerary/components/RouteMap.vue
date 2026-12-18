@@ -6,6 +6,7 @@ import 'leaflet/dist/leaflet.css'
 import { Search, Navigation, Route, MapPin } from '@lucide/vue'
 import { point, hasPoint, photo, time, navigation, type Stop } from '../api/days'
 const props = defineProps<{
+  hotelId?: string
   comparison: Stop[]
   items: Stop[]
   active: number
@@ -21,12 +22,25 @@ const host = ref<HTMLDivElement>(),
 const points = computed(() =>
   props.items.flatMap((stop, index) => (hasPoint(stop) ? [{ stop, index, pos: point(stop) }] : [])),
 )
+function visible(stop: Stop) {
+  return (
+    stop.hotelLeg !== 'return' &&
+    (stop.hotelLeg !== 'start' || props.items.at(-1)?.hotelLeg === 'return')
+  )
+}
+const visiblePins = computed(() => points.value.filter((p) => visible(p.stop)))
+function label(items: Stop[], index: number) {
+  const stop = items[index]
+  return stop.hotelLeg ? 'H' : String(index + 1 - (items[0]?.hotelLeg === 'start' ? 1 : 0))
+}
 const selected = computed(() => props.items[props.active])
 const matches = computed(() =>
   props.items
     .map((stop, index) => ({ stop, index }))
-    .filter(({ stop }) =>
-      (stop.place.data.name + ' ' + stop.place.data.address).includes(query.value.trim()),
+    .filter(
+      ({ stop }) =>
+        visible(stop) &&
+        (stop.place.data.name + ' ' + stop.place.data.address).includes(query.value.trim()),
     ),
 )
 let map: L.Map | undefined,
@@ -99,10 +113,15 @@ function highlight() {
 function pin(index: number) {
   const div = document.createElement('button')
   div.type = 'button'
-  div.className = 'stop-pin'
-  div.setAttribute('aria-label', '第 ' + (index + 1) + ' 站 ' + props.items[index].place.data.name)
+  const hotel = props.items[index].place.id === props.hotelId
+  div.className = hotel ? 'stop-pin hotel-pin' : 'stop-pin'
+  div.setAttribute(
+    'aria-label',
+    (hotel ? '旅館起終點 ' : '第 ' + label(props.items, index) + ' 站 ') +
+      props.items[index].place.data.name,
+  )
   const number = document.createElement('span')
-  number.textContent = String(index + 1)
+  number.textContent = label(props.items, index)
   div.appendChild(number)
   div.onclick = (e) => {
     e.stopPropagation()
@@ -113,9 +132,14 @@ function pin(index: number) {
 }
 const path = points.value.map((p) => p.pos)
 const other = props.comparison.flatMap((s, i) =>
-  hasPoint(s) ? [{ pos: point(s), label: String(i + 1), title: s.place.data.name }] : [],
+  hasPoint(s)
+    ? [{ pos: point(s), label: label(props.comparison, i), title: s.place.data.name }]
+    : [],
 )
-const separate = other.filter((p) => !path.some((t) => t.lat === p.pos.lat && t.lng === p.pos.lng))
+const separate = other.filter(
+  (p, i) =>
+    (p.label !== 'H' || i === 0) && !path.some((t) => t.lat === p.pos.lat && t.lng === p.pos.lng),
+)
 const alt = other.map((p) => p.pos)
 const both = path.concat(alt)
 function fit() {
@@ -172,7 +196,7 @@ function leaflet() {
       }).addTo(map)
   }
   route = L.polyline(path, { color: '#1658ff', weight: 4, opacity: 0.93 }).addTo(map)
-  for (const { pos, index } of points.value) {
+  for (const { pos, index } of visiblePins.value) {
     const icon = L.divIcon({
       className: 'pin-container',
       html: pin(index),
@@ -207,7 +231,7 @@ async function googleMap() {
     zoomControl: true,
   })
   const bounds = new google.maps.LatLngBounds()
-  for (const { pos, index } of points.value) {
+  for (const { pos, index } of visiblePins.value) {
     bounds.extend(pos)
     const marker = new google.maps.marker.AdvancedMarkerElement({ position: pos, map: gm })
     marker.append(pin(index))
@@ -331,7 +355,7 @@ onBeforeUnmount(() => {
       </div>
       <div v-if="query" class="grid max-h-60 overflow-auto">
         <button v-for="m in matches" :key="m.index" @click="pick(m.index)">
-          {{ m.index + 1 }}. {{ m.stop.place.data.name }}</button
+          {{ label(items, m.index) }}. {{ m.stop.place.data.name }}</button
         ><RouterLink :to="{ path: '/places', query: { keyword: query } }" class="btn"
           >搜尋全部景點</RouterLink
         >

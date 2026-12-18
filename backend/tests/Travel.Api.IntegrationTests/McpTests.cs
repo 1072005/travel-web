@@ -70,7 +70,7 @@ public partial class ApiTests
         var access = (await token.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("access_token").GetString();
         client.DefaultRequestHeaders.Authorization = new("Bearer", access);
         await using var mcp = await McpClient.CreateAsync(new HttpClientTransport(new() { Endpoint = new Uri("https://localhost/mcp"), TransportMode = HttpTransportMode.StreamableHttp }, client));
-        Assert.Equal(21, (await mcp.ListToolsAsync()).Count);
+        Assert.Equal(22, (await mcp.ListToolsAsync()).Count);
         var key = Guid.NewGuid().ToString();
         async Task<JsonElement> Call(string name, Dictionary<string, object?> args)
         {
@@ -127,6 +127,28 @@ public partial class ApiTests
                 ["expected_version"] = slot.GetProperty("voteVersion").GetString() };
             Assert.Equal(200, (await Call("set_slot_vote", voteArgs)).GetProperty("code").GetInt32());
             Assert.Equal(403, (await Call("finalize_slot", voteArgs)).GetProperty("code").GetInt32());
+            var hotelPlace = await Call("create_place", new() { ["name"] = "宿泊", ["category"] = "住宿",
+                ["fields"] = new { latitude=34.68, longitude=135.48 }, ["request_id"] = Guid.NewGuid().ToString() });
+            var hotelId = hotelPlace.GetProperty("places")[0].GetProperty("id").GetString();
+            var hotelArgs = new Dictionary<string, object?> { ["date"] = day, ["place_id"] = hotelId,
+                ["expected_version"] = Day(await Call("list_itinerary", new() { ["date"] = day })).GetProperty("version").GetString() };
+            Assert.Equal(400, (await Call("set_day_hotel", new(hotelArgs) { ["place_id"] = id })).GetProperty("code").GetInt32());
+            var hotel = await Call("set_day_hotel", hotelArgs);
+            Assert.Equal(200, hotel.GetProperty("code").GetInt32());
+            Assert.Equal(hotelId, Day(hotel).GetProperty("hotelId").GetString());
+            Assert.Equal(412, (await Call("set_day_hotel", hotelArgs)).GetProperty("code").GetInt32());
+            foreach (var keyName in new[] { "preview", "final", "me" })
+            {
+                var route = (await Call("get_day_route", new() { ["date"] = day, ["route"] = keyName })).GetProperty("data");
+                var stops = route.GetProperty("stops");
+                Assert.Equal(4, stops.GetArrayLength());
+                Assert.Equal("宿泊", stops[0].GetProperty("name").GetString());
+                Assert.Equal("宿泊", stops[3].GetProperty("name").GetString());
+                Assert.Equal(3, route.GetProperty("estimate").GetProperty("legs").GetArrayLength());
+            }
+            hotelArgs["place_id"] = null;
+            hotelArgs["expected_version"] = Day(hotel).GetProperty("version").GetString();
+            Assert.Equal(200, (await Call("set_day_hotel", hotelArgs)).GetProperty("code").GetInt32());
             var webDays = await c.GetFromJsonAsync<JsonElement>("itinerary");
             var entries = webDays.GetProperty("days").EnumerateArray().Single(d => d.GetProperty("localDate").GetString() == day).GetProperty("items");
             Assert.Equal("改搭地鐵", entries[1].GetProperty("note").GetString());

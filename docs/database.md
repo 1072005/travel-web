@@ -26,3 +26,7 @@ DailyRoute migration 新增 Days、ItineraryItems。日期唯一，Days.RowVersi
 ## 多人行程升級
 
 SharedSlots 保留 ItineraryItems.Id 作為時段和原安排的識別碼。SlotOptions 每時段每景點一筆，SlotMembers 每時段每帳號一筆。ConfirmMovedSlots 保存共同提案者和調整時間前待確認的票。舊資料不推測作者、不預投票。部署前製作並驗證完整備份。從副本核對原站 ID、日期、景點、起訖、排序和備註。回復時使用相符程式與備份，直接降版會遺失協作資料。
+
+## DailyHotel
+
+Days.HotelId 是可空的 Places 外鍵。既有日期預設空值，設定與取消都保留原有站點和票數。引用中的旅館不可刪除或清空座標。

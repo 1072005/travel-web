@@ -59,3 +59,7 @@ frontend/tests/inspector.mjs 限本機測試，使用範例回呼、client ID �
 | list_route_members、get_day_route、compare_day_routes | 路線代號為 preview、final、me 或旅伴別名。路線含站序、來源、路段與檢視連結。使用者同意將座標送至 OSRM 才能指定 driving=true |
 
 範例指令「先列出 2027-02-18 午餐時段的提案和票數，再比較我的路線和票選路線，先不要投票。」
+
+## 設定旅館
+
+list_itinerary 回傳 hotelId、hotelName 及當日 version。以 places.read 和 itinerary.write 呼叫 set_day_hotel，傳 date、expected_version 和 place_id。只有使用者明確要求取消時才傳 null。新增住宿時可用 create_place，category 設為「住宿」，將 latitude 和 longitude 放入 fields。使用 get_day_route 確認首尾位置。設定旅館會在該日共用連結顯示位置。

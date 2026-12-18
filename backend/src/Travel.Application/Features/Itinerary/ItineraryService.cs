@@ -6,7 +6,7 @@ namespace Travel.Application;
 public record StopInput(Guid PlaceId, TimeOnly StartTime, TimeOnly EndTime, string Note, Guid? SlotId = null);
 public record DayInput(string Title, List<StopInput> Items);
 public record StopView(PlaceView Place, TimeOnly StartTime, TimeOnly EndTime, string Note, Guid SlotId);
-public record DayView(DateOnly LocalDate, string Title, string Version, DateTimeOffset UpdatedAt, StopView[] Items);
+public record DayView(DateOnly LocalDate, string Title, string Version, DateTimeOffset UpdatedAt, StopView[] Items, PlaceView? Hotel = null);
 public interface IDays
 {
     Task<List<ItineraryDay>> LoadAsync(DateOnly? date, CancellationToken ct);
@@ -18,8 +18,10 @@ public class ItineraryService(IDays days, IAccounts accounts, PlaceService place
     {
         await places.ReadAsync(user);
         return (await days.LoadAsync(date, ct)).Select(d => new DayView(d.LocalDate, d.Title, Convert.ToBase64String(d.RowVersion), d.UpdatedAt,
-        d.Items.Where(i => i.Place.DeletedAt == null).OrderBy(i => i.SortOrder).Select(i => new StopView(places.Visible(i.Place, i.EditorId, i.EditedAt), i.StartTime, i.EndTime, i.Note, i.Id)).ToArray())).ToArray();
+        d.Items.Where(i => i.Place.DeletedAt == null).OrderBy(i => i.SortOrder).Select(i => new StopView(places.Visible(i.Place, i.EditorId, i.EditedAt), i.StartTime, i.EndTime, i.Note, i.Id)).ToArray(), d.Hotel == null ? null : places.Visible(d.Hotel))).ToArray();
     }
+    public Task SetHotelAsync(ClaimsPrincipal user, DateOnly date, string version, Guid? hotelId, CancellationToken ct) =>
+        plans.SetHotelAsync(user, date, version, hotelId, ct);
     public async Task EditStopAsync(ClaimsPrincipal user, DateOnly date, string version, int? number,
         Guid? placeId, TimeOnly? start, TimeOnly? end, string? note, string? title, string? requestId, CancellationToken ct)
     {

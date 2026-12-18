@@ -58,3 +58,7 @@ GET /api/v1/planning/{yyyy-MM-dd} 依原行程順序回傳 slots 和 routes。�
 | finalize、reopen | version 取 revision。定案指定 candidateId，限管理員 |
 
 POST /api/v1/planning/{yyyy-MM-dd}/estimate?key=preview 由使用者確認後呼叫，將路線座標交由 OSRM 計算開車里程、分鐘與時間不足的路段。沒有路況保證。查不到時保留空檔資訊。
+
+## 每日旅館
+
+GET /api/v1/itinerary 的每日資料以及 GET /api/v1/planning/{date} 回傳 hotel，未設定時為空。登入後用 PUT /api/v1/itinerary/{date}/hotel/{placeId} 設定或更換，DELETE /api/v1/itinerary/{date}/hotel 取消。兩者需 X-CSRF、If-Match 當日版本。只接受已有經緯度且未刪除的共用地點。回應 412 時先重讀當日資料。

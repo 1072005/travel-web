@@ -66,10 +66,9 @@ public class PlanningTools(PlanningService service, IHttpContextAccessor context
     async Task<object> Describe(Plan plan, string key, string? compare, bool driving, CancellationToken ct)
     {
         var route = Find(plan, key);
-        var stops = route.Stops.Select((item, n) => {
-            var slot = plan.Slots.Single(s => s.Id == item.SlotId);
-            var place = slot.Options.Single(o => o.Id == item.CandidateId).Place.Data;
-            return new { number = n + 1, slot.Start, slot.End, place.Name, place.Latitude, place.Longitude, item.Source };
+        var stops = plan.Waypoints(route).Select((item, n) => {
+            var place = item.Place.Data;
+            return new { number = n + 1, item.Start, item.End, place.Name, place.Latitude, place.Longitude, item.Source };
         }).ToArray();
         var points = stops.Select(s => Uri.EscapeDataString(s.Latitude == null || s.Longitude == null ? s.Name :
             FormattableString.Invariant($"{s.Latitude},{s.Longitude}"))).ToArray();

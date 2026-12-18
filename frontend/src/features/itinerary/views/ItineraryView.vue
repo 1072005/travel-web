@@ -25,6 +25,7 @@ import PeoplePanel from '../components/PeoplePanel.vue'
 import PortraitBadge from '../components/PortraitBadge.vue'
 import { board, rename, type Board } from '../api/companions'
 import RouteMap from '../components/RouteMap.vue'
+import DayHotel from '../components/DayHotel.vue'
 import DayEditor from '../components/DayEditor.vue'
 import '../itinerary.css'
 const auth = useAuth(),
@@ -52,8 +53,38 @@ const routeStops = computed(
     ),
 )
 const expanded = ref('')
+const previousHotel = computed(
+  () =>
+    days.value.find(
+      (d) => Date.parse(current.value?.localDate || '') - Date.parse(d.localDate) === 86400000,
+    )?.hotel,
+)
+const hotelIndex = computed(() =>
+  primary.value.findIndex(
+    (s) =>
+      s.place.id === current.value?.hotel?.id &&
+      s.hotelLeg !== 'return' &&
+      (s.hotelLeg !== 'start' || primary.value.at(-1)?.hotelLeg === 'return'),
+  ),
+)
+async function reloadHotel() {
+  const date = current.value!.localDate
+  await load(date)
+  if (current.value?.localDate === date && current.value.hotel) active.value = -1
+}
+function locateHotel(fromMap = false) {
+  if (hotelIndex.value < 0) return
+  const real =
+    current.value?.items.findIndex((s) => s.slotId === primary.value[hotelIndex.value]?.slotId) ??
+    -1
+  pick(real, fromMap)
+  if (fromMap && real === -1)
+    document.querySelector('.lodging')?.scrollIntoView({ block: 'nearest' })
+}
 const currentPin = computed(() =>
-  primary.value.findIndex((s) => s.slotId === current.value?.items[active.value]?.slotId),
+  active.value === -1
+    ? hotelIndex.value
+    : primary.value.findIndex((s) => s.slotId === current.value?.items[active.value]?.slotId),
 )
 const activeSlot = computed(() => slots.value.get(primary.value[currentPin.value]?.slotId || ''))
 const pinOption = computed(() =>
@@ -341,6 +372,13 @@ onMounted(async () => {
             ><Plus />{{ current.items.length ? '新增時段' : '新增地點' }}</RouterLink
           ><button class="mobile" @click="mapOpen = true"><Map />地圖</button>
         </div>
+        <DayHotel
+          :key="current.localDate"
+          :day="current"
+          :previous="previousHotel"
+          @saved="reloadHotel"
+          @locate="locateHotel()"
+        />
         <p v-if="!current.items.length" class="py-10 text-center">這天還沒有安排景點</p>
         <ol class="pt-4">
           <li
@@ -459,15 +497,18 @@ onMounted(async () => {
       <RouteMap
         v-if="current"
         :key="mapKey + hidden"
+        :hotel-id="current.hotel?.id"
         :active="currentPin"
         :items="hidden === 'main' ? [] : primary"
         :comparison="hidden === 'second' ? [] : secondary"
         :google-key="googleKey"
         @pick="
-          pick(
-            current.items.findIndex((s) => s.slotId === primary[$event].slotId),
-            true,
-          )
+          primary[$event].hotelLeg
+            ? locateHotel(true)
+            : pick(
+                current.items.findIndex((s) => s.slotId === primary[$event].slotId),
+                true,
+              )
         "
         ><button
           class="mobile quick-vote"

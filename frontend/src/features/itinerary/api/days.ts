@@ -2,6 +2,7 @@ import { http } from '@/shared/api/http'
 import type { Place } from '@/features/places/schemas/placeSchema'
 import { image } from '@/features/places/api/placeApi'
 export type Stop = {
+  hotelLeg?: 'start' | 'return' | 'only'
   slotId?: string
   place: Place
   startTime: string
@@ -9,6 +10,7 @@ export type Stop = {
   note: string
 }
 export type Day = {
+  hotel?: Place | null
   localDate: string
   title: string
   version: string
@@ -21,7 +23,17 @@ export const photo = (p: Place) => {
   const i = p.images.find((i) => i.isCover)
   return i ? image(p, i) : ''
 }
-export const time = (s: Stop) => s.startTime.slice(0, 5) + ' – ' + s.endTime.slice(0, 5)
+export function roundTrip(items: Stop[], hotel?: Place | null): Stop[] {
+  if (!hotel) return items
+  const endpoint: Stop = { place: hotel, startTime: '', endTime: '', note: '', hotelLeg: 'only' }
+  if (!items.length) return [endpoint]
+  const stops = items.slice()
+  if (items[0].place.id !== hotel.id) stops.unshift({ ...endpoint, hotelLeg: 'start' })
+  if (items.at(-1)!.place.id !== hotel.id) stops.push({ ...endpoint, hotelLeg: 'return' })
+  return stops
+}
+export const time = (s: Stop) =>
+  s.hotelLeg ? '旅館 · 起點與終點' : s.startTime.slice(0, 5) + ' – ' + s.endTime.slice(0, 5)
 export const dateLabel = (date: string) =>
   new Date(date + 'T12:00:00')
     .toLocaleDateString('zh-TW', { month: 'numeric', day: 'numeric', weekday: 'short' })

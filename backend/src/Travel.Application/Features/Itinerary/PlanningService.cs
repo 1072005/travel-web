@@ -19,7 +19,24 @@ public record SlotView(Guid Id, Guid Revision, TimeOnly Start, TimeOnly End, Opt
     bool Tied, bool CanEdit, Guid? MyVote, Guid VoteVersion, Guid? MyChoice, Guid ChoiceVersion, bool Skip, Guid? PendingVote);
 public record PathStop(Guid SlotId, Guid CandidateId, string Source);
 public record PlanRoute(string Key, string Label, PathStop[] Stops);
-public record Plan(DateOnly Date, string Version, string? Me, SlotView[] Slots, PlanRoute[] Routes);
+public record Plan(DateOnly Date, string Version, string? Me, SlotView[] Slots, PlanRoute[] Routes, PlaceView? Hotel = null)
+{
+    public RoutePoint[] Waypoints(PlanRoute route)
+    {
+        var points = route.Stops.Select(i => {
+            var slot = Slots.Single(s => s.Id == i.SlotId);
+            return new RoutePoint(slot.Options.Single(o => o.Id == i.CandidateId).Place, slot.Start, slot.End, i.Source);
+        }).ToList();
+        if (Hotel != null)
+        {
+            if (points.Count == 0) return [new(Hotel, null, null, "旅館")];
+            if (points[0].Place.Id != Hotel.Id) points.Insert(0, new(Hotel, null, null, "旅館出發"));
+            if (points[^1].Place.Id != Hotel.Id) points.Add(new(Hotel, null, null, "返回旅館"));
+        }
+        return points.ToArray();
+    }
+}
+public record RoutePoint(PlaceView Place, TimeOnly? Start, TimeOnly? End, string Source);
 public record SlotCommand(string Action, Guid SlotId, Guid? CandidateId = null, Guid? Version = null, Guid? PlaceId = null,
     string? Note = null, string? RequestId = null, bool Skip = false, TimeOnly? Start = null, TimeOnly? End = null, bool Confirm = false);
 
@@ -68,7 +85,28 @@ public class PlanningService(IPlanningStore store, IDays days, IPlaces places, P
                 routes.Add(new(p.Alias, p.Id == actor.Id ? "我的路線" : p.Label + "的路線", path.ToArray()));
             }
         }
-        return new(date, Convert.ToBase64String(day.RowVersion), actor == null ? null : people.GetValueOrDefault(actor.Id)?.Alias, slots, routes.ToArray());
+        return new(date, Convert.ToBase64String(day.RowVersion), actor == null ? null : people.GetValueOrDefault(actor.Id)?.Alias, slots, routes.ToArray(), day.Hotel == null ? null : views.Visible(day.Hotel));
+    }
+
+    public async Task SetHotelAsync(ClaimsPrincipal user, DateOnly date, string version, Guid? hotelId, CancellationToken ct)
+    {
+        var actor = await accounts.RequireAsync(user);
+        if (string.IsNullOrEmpty(version)) throw new Fault(428, "請先取得當日版本");
+        await store.ChangeAsync(date, async day =>
+        {
+            if (Convert.ToBase64String(day.RowVersion) != version) throw new Fault(412, "行程已更新，請重新載入再選旅館");
+            if (hotelId is Guid id)
+            {
+                var place = await places.FindAsync(id, false, ct) ?? throw new Fault(404, "找不到旅館");
+                if (place.Latitude == null || place.Longitude == null) throw new Fault(400, "請先補上旅館座標");
+            }
+            var before = day.HotelId;
+            if (before == hotelId) return null;
+            day.HotelId = hotelId;
+            return new AuditLog(Guid.NewGuid(), actor.Id, user.HasClaim(c => c.Type == "sub") ? "MCP" : "Web",
+                "set-hotel", "Day", day.Id, JsonSerializer.Serialize(new { HotelId = before }),
+                JsonSerializer.Serialize(new { HotelId = hotelId }), DateTimeOffset.UtcNow);
+        }, ct);
     }
 
     public async Task ChangeAsync(ClaimsPrincipal user, DateOnly date, SlotCommand cmd, CancellationToken ct)

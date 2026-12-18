@@ -135,6 +135,8 @@
   background: #0639ba !important;
   box-shadow: 0 0 0 5px #1e5eff35;
 }
+.plan .stop-pin.hotel-pin {background:#06715f!important}
+.plan .stop-pin.hotel-pin.chosen {box-shadow:0 0 0 5px #06715f40}
 .map-find,
 .pin-card,
 .map-actions a,
